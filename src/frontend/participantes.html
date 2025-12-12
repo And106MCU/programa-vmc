@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Participantes - VMC</title>
+  <link rel="stylesheet" href="participantes.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="nav">
+        <a href="/">← Volver al Programa</a>
+        <a href="/resumen.html">Ver Resumen Bimestral →</a>
+      </div>
+      <h1>Gestión de Participantes</h1>
+    </div>
+    
+    <div class="content">
+      <div class="form-container">
+        <h3>Agregar Nuevo Participante</h3>
+        <form id="addForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nombre:</label>
+              <input type="text" id="addFirstName" required placeholder="Ej: Juan" />
+            </div>
+            <div class="form-group">
+              <label>Apellidos:</label>
+              <input type="text" id="addLastName" required placeholder="Ej: Pérez García" />
+            </div>
+            <div class="form-group">
+              <label>Sexo:</label>
+              <select id="addGender" onchange="togglePrivilegeAdd()">
+                <option value="M">Masculino</option>
+                <option value="F">Femenino</option>
+              </select>
+            </div>
+            <div class="form-group" id="addPrivilegeGroup">
+              <label>Privilegio:</label>
+              <select id="addPrivilege">
+                <option value="">Ninguno</option>
+                <option value="Anciano">Anciano</option>
+                <option value="Siervo Ministerial">Siervo Ministerial</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Estado:</label>
+              <select id="addActive">
+                <option value="true">Activo</option>
+                <option value="false">Inactivo</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-save">Agregar</button>
+          </div>
+        </form>
+      </div>
+
+      <h3 class="section-title">Lista de Participantes</h3>
+      
+      <div class="filters-container" style="margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <div class="form-group" style="margin: 0;">
+          <label>Buscar:</label>
+          <input type="text" id="searchInput" placeholder="Buscar por nombre o apellido..." style="min-width: 250px;" />
+        </div>
+        
+        <div class="form-group" style="margin: 0;">
+          <label>Sexo:</label>
+          <select id="filterGender">
+            <option value="">Todos</option>
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+          </select>
+        </div>
+        
+        <div class="form-group" style="margin: 0;">
+          <label>Privilegio:</label>
+          <select id="filterPrivilege">
+            <option value="">Todos</option>
+            <option value="Anciano">Anciano</option>
+            <option value="Siervo Ministerial">Siervo Ministerial</option>
+            <option value="none">Sin privilegio</option>
+          </select>
+        </div>
+        
+        <div class="form-group" style="margin: 0;">
+          <label>Estado:</label>
+          <select id="filterActive">
+            <option value="">Todos</option>
+            <option value="true">Activo</option>
+            <option value="false">Inactivo</option>
+          </select>
+        </div>
+        
+        <button onclick="clearFilters()" class="btn-clear" style="margin-top: 20px;">Limpiar Filtros</button>
+      </div>
+      
+      <div class="table-container">
+        <table id="participantsTable">
+          <thead>
+            <tr>
+              <th>Apellidos</th>
+              <th>Nombre</th>
+              <th>Sexo</th>
+              <th>Privilegio</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+let participants = [];
+let editingId = null;
+
+async function loadParticipants() {
+  try {
+    const res = await fetch('/api/participants');
+    participants = await res.json();
+    renderTable();
+  } catch (error) {
+    console.error('Error cargando participantes:', error);
+  }
+}
+
+function getFilteredAndSortedParticipants() {
+  const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
+  const filterGender = document.getElementById('filterGender')?.value || '';
+  const filterPrivilege = document.getElementById('filterPrivilege')?.value || '';
+  const filterActive = document.getElementById('filterActive')?.value || '';
+  
+  let filtered = participants.filter(p => {
+    // Filtro de búsqueda
+    const fullName = `${p.lastName}, ${p.firstName}`.toLowerCase();
+    const matchesSearch = fullName.includes(searchTerm);
+    
+    // Filtro de sexo
+    const matchesGender = !filterGender || p.gender === filterGender;
+    
+    // Filtro de privilegio
+    let matchesPrivilege = true;
+    if (filterPrivilege === 'none') {
+      matchesPrivilege = !p.privilege;
+    } else if (filterPrivilege) {
+      matchesPrivilege = p.privilege === filterPrivilege;
+    }
+    
+    // Filtro de estado
+    const matchesActive = !filterActive || 
+      (filterActive === 'true' ? p.active !== false : p.active === false);
+    
+    return matchesSearch && matchesGender && matchesPrivilege && matchesActive;
+  });
+  
+  // Ordenar alfabéticamente por apellido y nombre
+  filtered.sort((a, b) => {
+    const nameA = `${a.lastName}, ${a.firstName}`.toLowerCase();
+    const nameB = `${b.lastName}, ${b.firstName}`.toLowerCase();
+    return nameA.localeCompare(nameB, 'es');
+  });
+  
+  return filtered;
+}
+
+function renderTable() {
+  const tbody = document.querySelector('#participantsTable tbody');
+  tbody.innerHTML = '';
+  
+  const filteredParticipants = getFilteredAndSortedParticipants();
+  
+  if (filteredParticipants.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: #666;">No se encontraron participantes</td></tr>';
+    return;
+  }
+  
+  filteredParticipants.forEach(p => {
+    const tr = document.createElement('tr');
+    if (editingId === p.id) {
+      tr.className = 'edit-row';
+      const privilegeOptions = p.gender === 'M' || document.getElementById('editGender')?.value === 'M' 
+        ? `<select id="editPrivilege">
+            <option value="" ${!p.privilege ? 'selected' : ''}>Ninguno</option>
+            <option value="Anciano" ${p.privilege === 'Anciano' ? 'selected' : ''}>Anciano</option>
+            <option value="Siervo Ministerial" ${p.privilege === 'Siervo Ministerial' ? 'selected' : ''}>Siervo Ministerial</option>
+          </select>`
+        : '<span>-</span>';
+      
+      tr.innerHTML = `
+        <td><input type="text" id="editFirstName" value="${p.firstName}" /></td>
+        <td><input type="text" id="editLastName" value="${p.lastName}" /></td>
+        <td>
+          <select id="editGender" onchange="togglePrivilegeEdit()">
+            <option value="M" ${p.gender === 'M' ? 'selected' : ''}>Masculino</option>
+            <option value="F" ${p.gender === 'F' ? 'selected' : ''}>Femenino</option>
+          </select>
+        </td>
+        <td id="editPrivilegeCell">${privilegeOptions}</td>
+        <td>
+          <select id="editActive">
+            <option value="true" ${p.active !== false ? 'selected' : ''}>Activo</option>
+            <option value="false" ${p.active === false ? 'selected' : ''}>Inactivo</option>
+          </select>
+        </td>
+        <td>
+          <button class="btn-save" onclick="saveEdit('${p.id}')">Guardar</button>
+          <button class="btn-cancel" onclick="cancelEdit()">Cancelar</button>
+        </td>
+      `;
+    } else {
+      tr.innerHTML = `
+      <td>${p.lastName}</td>
+        <td>${p.firstName}</td>
+        <td>${p.gender === 'M' ? 'Masculino' : 'Femenino'}</td>
+        <td>${p.privilege || '-'}</td>
+        <td>${p.active === false ? 'Inactivo' : 'Activo'}</td>
+        <td>
+          <!-- Botones para desktop -->
+          <div class="actions-buttons">
+            <button class="btn-history" onclick="openHistoryModal('${p.id}', '${p.firstName}', '${p.lastName}')">Historial</button>
+            <button class="btn-edit" onclick="startEdit('${p.id}')">Editar</button>
+            <button class="btn-delete" onclick="deleteParticipant('${p.id}')">Eliminar</button>
+          </div>
+          <!-- Menú desplegable para móvil -->
+          <div class="actions-dropdown">
+            <button class="actions-dropdown-btn" onclick="toggleDropdown(event, '${p.id}')">⋮</button>
+            <div class="actions-dropdown-menu" id="dropdown-${p.id}">
+              <button onclick="openHistoryModal('${p.id}', '${p.firstName}', '${p.lastName}'); closeAllDropdowns();">📋 Historial</button>
+              <button onclick="startEdit('${p.id}'); closeAllDropdowns();">✏️ Editar</button>
+              <button class="btn-delete-dropdown" onclick="deleteParticipant('${p.id}'); closeAllDropdowns();">🗑️ Eliminar</button>
+            </div>
+          </div>
+        </td>
+      `;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+// Funciones para el menú desplegable en móvil
+function toggleDropdown(event, id) {
+  event.stopPropagation();
+  closeAllDropdowns();
+  const dropdown = document.getElementById(`dropdown-${id}`);
+  if (dropdown) {
+    dropdown.classList.toggle('show');
+  }
+}
+
+function closeAllDropdowns() {
+  document.querySelectorAll('.actions-dropdown-menu').forEach(menu => {
+    menu.classList.remove('show');
+  });
+}
+
+// Cerrar dropdowns al hacer clic fuera
+document.addEventListener('click', function(event) {
+  if (!event.target.closest('.actions-dropdown')) {
+    closeAllDropdowns();
+  }
+});
+
+function startEdit(id) {
+  editingId = id;
+  renderTable();
+}
+
+function cancelEdit() {
+  editingId = null;
+  renderTable();
+}
+
+async function saveEdit(id) {
+  const firstName = document.getElementById('editFirstName').value;
+  const lastName = document.getElementById('editLastName').value;
+  const gender = document.getElementById('editGender').value;
+  const active = document.getElementById('editActive').value === 'true';
+  const privilegeEl = document.getElementById('editPrivilege');
+  const privilege = privilegeEl && gender === 'M' ? privilegeEl.value || undefined : undefined;
+  
+  if (!firstName || !lastName) {
+    alert('Nombre y apellidos son requeridos');
+    return;
+  }
+  
+  try {
+    const body = { firstName, lastName, gender, active };
+    if (privilege) body.privilege = privilege;
+    
+    const res = await fetch(`/api/participants/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    
+    if (res.ok) {
+      editingId = null;
+      await loadParticipants();
+    } else {
+      const error = await res.json();
+      alert('Error actualizando participante: ' + (error.error || 'Error desconocido'));
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error actualizando participante');
+  }
+}
+
+async function deleteParticipant(id) {
+  if (!confirm('¿Estás seguro de eliminar este participante?')) return;
+  
+  try {
+    const res = await fetch(`/api/participants/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await loadParticipants();
+    } else {
+      alert('Error eliminando participante');
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error eliminando participante');
+  }
+}
+
+// Agregar nuevo participante
+document.getElementById('addForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const firstName = document.getElementById('addFirstName').value;
+  const lastName = document.getElementById('addLastName').value;
+  const gender = document.getElementById('addGender').value;
+  const active = document.getElementById('addActive').value === 'true';
+  const privilege = gender === 'M' ? document.getElementById('addPrivilege').value || undefined : undefined;
+  
+  if (!firstName || !lastName) {
+    alert('Nombre y apellidos son requeridos');
+    return;
+  }
+  
+  try {
+    const body = { firstName, lastName, gender, active };
+    if (privilege) body.privilege = privilege;
+    
+    const res = await fetch('/api/participants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    
+    if (res.ok) {
+      document.getElementById('addForm').reset();
+      togglePrivilegeAdd(); // Reset visibility
+      await loadParticipants();
+    } else {
+      const error = await res.json();
+      alert('Error agregando participante: ' + (error.error || 'Error desconocido'));
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error agregando participante');
+  }
+});
+
+// Funciones para mostrar/ocultar campo de privilegio
+function togglePrivilegeAdd() {
+  const gender = document.getElementById('addGender').value;
+  const privilegeGroup = document.getElementById('addPrivilegeGroup');
+  privilegeGroup.style.display = gender === 'M' ? 'flex' : 'none';
+}
+
+function togglePrivilegeEdit() {
+  const gender = document.getElementById('editGender').value;
+  const privilegeCell = document.getElementById('editPrivilegeCell');
+  
+  if (gender === 'M') {
+    const currentPrivilege = privilegeCell.querySelector('select')?.value || '';
+    privilegeCell.innerHTML = `
+      <select id="editPrivilege">
+        <option value="" ${!currentPrivilege ? 'selected' : ''}>Ninguno</option>
+        <option value="Anciano" ${currentPrivilege === 'Anciano' ? 'selected' : ''}>Anciano</option>
+        <option value="Siervo Ministerial" ${currentPrivilege === 'Siervo Ministerial' ? 'selected' : ''}>Siervo Ministerial</option>
+      </select>
+    `;
+  } else {
+    privilegeCell.innerHTML = '<span>-</span>';
+  }
+}
+
+function clearFilters() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('filterGender').value = '';
+  document.getElementById('filterPrivilege').value = '';
+  document.getElementById('filterActive').value = '';
+  renderTable();
+}
+
+// Inicializar visibilidad del campo privilegio
+togglePrivilegeAdd();
+
+// Cargar participantes al inicio
+loadParticipants();
+
+// Agregar event listeners para filtros en tiempo real
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('searchInput')?.addEventListener('input', renderTable);
+  document.getElementById('filterGender')?.addEventListener('change', renderTable);
+  document.getElementById('filterPrivilege')?.addEventListener('change', renderTable);
+  document.getElementById('filterActive')?.addEventListener('change', renderTable);
+});
+
+// Variables para historial
+let allSchedules = [];
+let historyParticipantId = null;
+
+async function openHistoryModal(participantId, firstName, lastName) {
+  historyParticipantId = participantId;
+  document.getElementById('historyModalTitle').textContent = `Historial de ${firstName} ${lastName}`;
+  document.getElementById('historyModal').style.display = 'flex';
+  
+  // Cargar schedules si no están cargados
+  if (allSchedules.length === 0) {
+    try {
+      const res = await fetch('/api/months');
+      const months = await res.json();
+      
+      // Los meses ya vienen con toda la información incluyendo weeks y parts
+      for (const month of months) {
+        allSchedules.push({ 
+          monthId: month.id, 
+          monthLabel: month.monthName, 
+          schedule: { weeks: month.weeks } 
+        });
+      }
+    } catch (error) {
+      console.error('Error cargando schedules:', error);
+    }
+  }
+  
+  renderHistory();
+}
+
+function closeHistoryModal() {
+  document.getElementById('historyModal').style.display = 'none';
+}
+
+function renderHistory() {
+  const tbody = document.getElementById('historyTableBody');
+  tbody.innerHTML = '';
+  
+  const history = [];
+  
+  for (const monthData of allSchedules) {
+    if (!monthData.schedule || !monthData.schedule.weeks) continue;
+    
+    for (const week of monthData.schedule.weeks) {
+      for (const part of week.parts) {
+        if (!part.participantIds || part.participantIds.length === 0) continue;
+        
+        // Verificar si el participante está en participantIds
+        const participantIndex = part.participantIds.indexOf(historyParticipantId);
+        if (participantIndex === -1) continue;
+        
+        // Determinar rol
+        const role = participantIndex === 0 ? 'Principal' : 'Asistente';
+        
+        // Calcular estado
+        let status = 'pending';
+        let statusText = 'Por Cumplir';
+        let statusClass = 'status-pending';
+        
+        const weekDate = new Date(week.weekDate);
+        const saturdayOfWeek = new Date(weekDate);
+        saturdayOfWeek.setDate(weekDate.getDate() + (6 - weekDate.getDay()));
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+        
+        if (saturdayOfWeek < now) {
+          if (part.fulfilled === false) {
+            status = 'unfulfilled';
+            statusText = 'No Cumplió';
+            statusClass = 'status-unfulfilled';
+          } else if (part.fulfilled === true) {
+            status = 'fulfilled';
+            statusText = 'Cumplido';
+            statusClass = 'status-fulfilled';
+          } else {
+            // Por defecto si ya pasó y no está marcado, se considera cumplido
+            status = 'fulfilled';
+            statusText = 'Cumplido';
+            statusClass = 'status-fulfilled';
+          }
+        }
+        
+        history.push({
+          date: week.weekDate,
+          weekDate: weekDate,
+          monthId: monthData.monthId,
+          partType: part.typeCode,
+          role: role,
+          status,
+          statusText,
+          statusClass,
+          partId: part.id,
+          fulfilled: part.fulfilled,
+          notes: part.notes || ''
+        });
+      }
+    }
+  }
+  
+  // Ordenar por fecha descendente
+  history.sort((a, b) => new Date(b.date) - new Date(a.date));
+  
+  if (history.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px; color: #666;">No hay historial de participaciones</td></tr>';
+    return;
+  }
+  
+  for (const h of history) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${formatDate(h.date)}</td>
+      <td>${getTypeName(h.partType)}</td>
+      <td>${h.role}</td>
+      <td><span class="${h.statusClass}">${h.statusText}</span></td>
+      <td>
+        ${h.notes ? `<span class="notes-indicator" title="${h.notes}">📝</span>` : ''}
+        <button class="btn-fulfill" onclick="openFulfillmentModal('${h.partId}', '${h.partType}', '${h.date}', ${h.fulfilled === true}, ${h.fulfilled === false}, '${h.notes.replace(/'/g, "\\'")}', '${h.monthId}')">✏️</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// Función para convertir typeCode a nombre legible
+function getTypeName(typeCode) {
+  const typeNames = {
+    'PRESIDENTE': 'Presidente',
+    'ORACION_INICIAL': 'Oración Inicial',
+    'DISCURSO_TESOROS_1': 'Discurso Tesoros',
+    'PERLAS': 'Perlas Escondidas',
+    'LECTURA': 'Lectura de la Biblia',
+    'EMP_CONV': 'Empiece Conversaciones',
+    'REV': 'Haga Revisitas',
+    'DISC': 'Haga Discípulos',
+    'EXPLIQUE': 'Explique sus Creencias',
+    'DISCURSO_MM': 'Discurso',
+    'ANALISIS': 'Análisis con el Auditorio',
+    'NECESIDADES': 'Necesidades de la Congregación',
+    'ESPECIAL': 'Asignación Especial',
+    'ESTUDIO': 'Estudio Bíblico de Congregación',
+    'ORACION_FINAL': 'Oración Final'
+  };
+  return typeNames[typeCode] || typeCode;
+}
+
+function formatDate(dateStr) {
+  const date = new Date(dateStr);
+  const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+// Variables para modal de fulfillment
+let currentFulfillmentPartId = null;
+let currentFulfillmentMonthId = null;
+let currentFulfillmentWeekDate = null;
+
+function openFulfillmentModal(partId, partType, weekDate, isFulfilled, isUnfulfilled, notes, monthId) {
+  currentFulfillmentPartId = partId;
+  currentFulfillmentMonthId = monthId;
+  currentFulfillmentWeekDate = weekDate;
+  document.getElementById('fulfillmentPartInfo').textContent = `${getTypeName(partType)} - ${formatDate(weekDate)}`;
+  document.getElementById('fulfillmentCheckbox').checked = isUnfulfilled;
+  document.getElementById('fulfillmentNotes').value = notes || '';
+  document.getElementById('fulfillmentModal').style.display = 'flex';
+}
+
+function closeFulfillmentModal() {
+  document.getElementById('fulfillmentModal').style.display = 'none';
+  currentFulfillmentPartId = null;
+  currentFulfillmentMonthId = null;
+  currentFulfillmentWeekDate = null;
+}
+
+async function saveFulfillment() {
+  if (!currentFulfillmentPartId || !currentFulfillmentMonthId || !currentFulfillmentWeekDate) {
+    console.error('Datos faltantes:', { currentFulfillmentPartId, currentFulfillmentMonthId, currentFulfillmentWeekDate });
+    alert('Error: Faltan datos para guardar');
+    return;
+  }
+  
+  const noCumplio = document.getElementById('fulfillmentCheckbox').checked;
+  const notes = document.getElementById('fulfillmentNotes').value.trim();
+  
+  console.log('Guardando fulfillment:', {
+    partId: currentFulfillmentPartId,
+    monthId: currentFulfillmentMonthId,
+    weekDate: currentFulfillmentWeekDate,
+    fulfilled: !noCumplio,
+    notes
+  });
+  
+  try {
+    const res = await fetch(`/api/parts/${currentFulfillmentPartId}/fulfillment`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fulfilled: !noCumplio,
+        notes: notes || undefined,
+        monthId: currentFulfillmentMonthId,
+        weekDate: currentFulfillmentWeekDate
+      })
+    });
+    
+    if (res.ok) {
+      // Actualizar cache local
+      for (const monthData of allSchedules) {
+        if (!monthData.schedule || !monthData.schedule.weeks) continue;
+        for (const week of monthData.schedule.weeks) {
+          for (const part of week.parts) {
+            if (part.id === currentFulfillmentPartId) {
+              part.fulfilled = !noCumplio;
+              part.notes = notes || undefined;
+            }
+          }
+        }
+      }
+      
+      closeFulfillmentModal();
+      renderHistory();
+    } else {
+      const errorData = await res.json();
+      console.error('Error del servidor:', errorData);
+      alert('Error guardando el estado: ' + (errorData.error || 'Error desconocido'));
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error guardando el estado: ' + error.message);
+  }
+}
+</script>
+
+<!-- Modal de Historial -->
+<div id="historyModal" class="modal-overlay" style="display: none;">
+  <div class="modal-content history-modal-content">
+    <div class="modal-header">
+      <h2 id="historyModalTitle">Historial de Participante</h2>
+      <button class="modal-close" onclick="closeHistoryModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Tipo de Participación</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Estado (Fulfillment) -->
+<div id="fulfillmentModal" class="modal-overlay" style="display: none;">
+  <div class="modal-content fulfillment-modal-content">
+    <div class="modal-header">
+      <h2>Estado de la Asignación</h2>
+      <button class="modal-close" onclick="closeFulfillmentModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p id="fulfillmentPartInfo" style="font-weight: bold; margin-bottom: 15px;"></p>
+      
+      <div style="margin-bottom: 15px;">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="fulfillmentCheckbox" style="width: 18px; height: 18px;">
+          <span style="font-weight: 500; color: #c0392b;">No Cumplió</span>
+        </label>
+      </div>
+      
+      <div style="margin-bottom: 15px;">
+        <label style="font-weight: 500; display: block; margin-bottom: 5px;">Notas:</label>
+        <textarea id="fulfillmentNotes" rows="3" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; resize: vertical;"></textarea>
+      </div>
+      
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button class="btn-cancel" onclick="closeFulfillmentModal()">Cancelar</button>
+        <button class="btn-save" onclick="saveFulfillment()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

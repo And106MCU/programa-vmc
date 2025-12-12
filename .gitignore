@@ -1,0 +1,38 @@
+# Dependencias
+node_modules/
+__pycache__/
+*.pyc
+
+# Build outputs
+dist/
+release/
+
+# Datos locales (cada usuario tendrá los suyos)
+data/participants.json
+data/savedMonths.json
+data/savedSchedules.json
+data/weekConfigs.json
+
+# Archivos de scraper generados
+src/scraper/output*.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Portable generado
+Programa-VMC-Portable/
+
+# Environment
+.env
+.env.local

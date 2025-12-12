@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resumen Bimestral - VMC</title>
+  <link rel="stylesheet" href="resumen.css?2">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="nav">
+        <a href="/">← Volver al Programa</a>
+        <a href="/participantes.html">Gestionar Participantes</a>
+      </div>
+      <h1>Resumen Bimestral de Asignaciones</h1>
+    </div>
+
+    <div class="content">
+      <div class="controls">
+        <label>Período Bimestral:
+          <select id="bimesterSelect">
+            <option value="">Seleccionar período</option>
+          </select>
+        </label>
+        <button id="generateReportBtn" class="btn-generate">Generar Resumen</button>
+        <button id="printBtn" class="btn-print" style="display: none;">🖨️ Imprimir</button>
+      </div>
+
+      <div id="reportContainer" style="display: none;">
+        <div class="report-header">
+          <h2 id="reportTitle">NOVIEMBRE - DICIEMBRE 2025</h2>
+          <h3>ASIGNADOS / ESTUDIANTES</h3>
+        </div>
+
+        <div class="table-wrapper">
+          <div class="table-container">
+            <div id="summaryTableWrapper"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="noDataMessage" style="display: none; text-align: center; padding: 40px; color: #666;">
+        <p>No hay datos disponibles para el período seleccionado.</p>
+        <p>Asegúrate de haber guardado programas para las fechas del bimestre.</p>
+      </div>
+    </div>
+  </div>
+
+<script>
+let participants = [];
+let savedMonths = [];
+let currentBimester = null;
+
+// Cargar datos iniciales
+async function loadData() {
+  try {
+    // Cargar participantes
+    const resParticipants = await fetch('/api/participants');
+    participants = await resParticipants.json();
+    
+    // Cargar meses guardados
+    const resMonths = await fetch('/api/months');
+    savedMonths = await resMonths.json();
+    
+    // Generar opciones de bimestres
+    populateBimesterSelect();
+  } catch (error) {
+    console.error('Error cargando datos:', error);
+    alert('Error cargando datos del servidor');
+  }
+}
+
+function populateBimesterSelect() {
+  const select = document.getElementById('bimesterSelect');
+  select.innerHTML = '<option value="">Seleccionar período</option>';
+  
+  if (savedMonths.length === 0) {
+    select.innerHTML += '<option disabled>No hay meses guardados</option>';
+    return;
+  }
+  
+  // Obtener años únicos
+  const years = [...new Set(savedMonths.map(m => m.year))].sort((a, b) => b - a);
+  
+  years.forEach(year => {
+    // Generar bimestres para cada año
+    const bimesters = [
+      { id: `${year}-0`, label: `Enero - Febrero ${year}`, months: [0, 1] },
+      { id: `${year}-2`, label: `Marzo - Abril ${year}`, months: [2, 3] },
+      { id: `${year}-4`, label: `Mayo - Junio ${year}`, months: [4, 5] },
+      { id: `${year}-6`, label: `Julio - Agosto ${year}`, months: [6, 7] },
+      { id: `${year}-8`, label: `Septiembre - Octubre ${year}`, months: [8, 9] },
+      { id: `${year}-10`, label: `Noviembre - Diciembre ${year}`, months: [10, 11] }
+    ];
+    
+    bimesters.forEach(bim => {
+      // Verificar si hay datos para este bimestre
+      const hasData = savedMonths.some(m => 
+        m.year === year && bim.months.includes(m.month)
+      );
+      
+      if (hasData) {
+        const option = document.createElement('option');
+        option.value = bim.id;
+        option.textContent = bim.label;
+        select.appendChild(option);
+      }
+    });
+  });
+}
+
+function getWeekNumber(weekDate, allWeeksInBimester) {
+  // Buscar el índice de esta semana en la lista ordenada del bimestre
+  const index = allWeeksInBimester.findIndex(w => w === weekDate);
+  return index + 1; // 1-indexed
+}
+
+function getSectionColumn(typeCode) {
+  // Mapeo de tipos a columnas según la imagen
+  const columnMap = {
+    // Tesoros de la Biblia
+    'DISCURSO_TESOROS_1': 'DISCURSO_TESOROS',
+    'PERLAS': 'PERLAS',
+    'LECTURA': 'LECTURA',
+    
+    // Seamos Mejores Maestros
+    'EMP_CONV': 'EMPIECE_CONV',
+    'REV': 'REVISITAS',
+    'DISC': 'DISCIPULOS',
+    'EXPLIQUE': 'EXPLIQUE',
+    'DISCURSO_MM': 'DISCURSO_MM',
+    
+    // Nuestra Vida Cristiana
+    'ANALISIS': 'ANALISIS',
+    'NECESIDADES': 'NECESIDADES',
+    'ESPECIAL': 'ESPECIAL',
+    'ESTUDIO': 'ESTUDIO_CONDUCTOR',
+    
+    // Otras
+    'PRESIDENTE': 'PRESIDENTE',
+    'ORACION_INICIAL': 'ORACION_INICIAL',
+    'ORACION_FINAL': 'ORACION_FINAL'
+  };
+  
+  return columnMap[typeCode];
+}
+
+function generateReport() {
+  const selectValue = document.getElementById('bimesterSelect').value;
+  if (!selectValue) {
+    alert('Por favor selecciona un período bimestral');
+    return;
+  }
+  
+  const [year, startMonth] = selectValue.split('-').map(Number);
+  const endMonth = startMonth + 1;
+  
+  // Filtrar meses del bimestre
+  const bimesterMonths = savedMonths.filter(m => 
+    m.year === year && (m.month === startMonth || m.month === endMonth)
+  );
+  
+  if (bimesterMonths.length === 0) {
+    document.getElementById('reportContainer').style.display = 'none';
+    document.getElementById('noDataMessage').style.display = 'block';
+    document.getElementById('printBtn').style.display = 'none';
+    return;
+  }
+  
+  // Recolectar todas las fechas de semanas del bimestre y ordenarlas
+  const allWeeksInBimester = [];
+  bimesterMonths.forEach(month => {
+    month.weeks.forEach(week => {
+      if (!allWeeksInBimester.includes(week.weekDate)) {
+        allWeeksInBimester.push(week.weekDate);
+      }
+    });
+  });
+  allWeeksInBimester.sort(); // Ordenar cronológicamente
+  
+  // Construir estructura de datos
+  const participantData = {};
+  const allColumns = new Set();
+  
+  // Inicializar estructura para cada participante activo
+  participants.filter(p => p.active !== false).forEach(p => {
+    participantData[p.id] = {
+      name: `${p.lastName}, ${p.firstName}`,
+      gender: p.gender,
+      assignments: {}
+    };
+  });
+  
+  // Recolectar asignaciones
+  bimesterMonths.forEach(month => {
+    month.weeks.forEach(week => {
+      const weekNum = getWeekNumber(week.weekDate, allWeeksInBimester);
+      
+      week.parts.forEach(part => {
+        const column = getSectionColumn(part.typeCode);
+        if (!column) return;
+        
+        // Determinar si la asignación no fue cumplida
+        const isUnfulfilled = part.fulfilled === false;
+        
+        // Para el Estudio Bíblico, manejar conductor y lector por separado
+        if (part.typeCode === 'ESTUDIO') {
+          // Columna de conductor
+          allColumns.add('ESTUDIO_CONDUCTOR');
+          if (part.participantIds[0]) {
+            const conductorId = part.participantIds[0];
+            if (participantData[conductorId]) {
+              if (!participantData[conductorId].assignments['ESTUDIO_CONDUCTOR']) {
+                participantData[conductorId].assignments['ESTUDIO_CONDUCTOR'] = [];
+              }
+              participantData[conductorId].assignments['ESTUDIO_CONDUCTOR'].push({
+                week: `${weekNum}`,
+                unfulfilled: isUnfulfilled
+              });
+            }
+          }
+          
+          // Columna de lector
+          allColumns.add('ESTUDIO_LECTOR');
+          if (part.participantIds[1]) {
+            const lectorId = part.participantIds[1];
+            if (participantData[lectorId]) {
+              if (!participantData[lectorId].assignments['ESTUDIO_LECTOR']) {
+                participantData[lectorId].assignments['ESTUDIO_LECTOR'] = [];
+              }
+              participantData[lectorId].assignments['ESTUDIO_LECTOR'].push({
+                week: `${weekNum}`,
+                unfulfilled: isUnfulfilled
+              });
+            }
+          }
+        } else {
+          // Para las demás asignaciones, procesar normalmente
+          allColumns.add(column);
+          
+          part.participantIds.forEach((participantId, index) => {
+            if (!participantId) return;
+            
+            if (!participantData[participantId]) {
+              // Participante no activo o no encontrado
+              return;
+            }
+            
+            if (!participantData[participantId].assignments[column]) {
+              participantData[participantId].assignments[column] = [];
+            }
+            
+            // Determinar si es titular (T) o ayudante (A)
+            let suffix = '';
+            if (part.participantIds.length > 1) {
+              suffix = index === 0 ? 'T' : 'A';
+            }
+            
+            participantData[participantId].assignments[column].push({
+              week: `${weekNum}${suffix}`,
+              unfulfilled: isUnfulfilled
+            });
+          });
+        }
+      });
+    });
+  });
+  
+  // Ordenar columnas según el orden lógico
+  const columnOrder = [
+    'PRESIDENTE', 'ORACION_INICIAL',
+    'DISCURSO_TESOROS', 'PERLAS', 'LECTURA',
+    'EMPIECE_CONV', 'REVISITAS', 'DISCIPULOS', 'EXPLIQUE', 'DISCURSO_MM',
+    'ANALISIS', 'NECESIDADES', 'ESPECIAL', 'ESTUDIO_CONDUCTOR', 'ESTUDIO_LECTOR',
+    'ORACION_FINAL'
+  ];
+  
+  const orderedColumns = columnOrder.filter(col => allColumns.has(col));
+  
+  // Renderizar tabla
+  renderTable(participantData, orderedColumns, bimesterMonths);
+  
+  // Actualizar título
+  const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+                      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const title = `${monthNames[startMonth].toUpperCase()} - ${monthNames[endMonth].toUpperCase()} ${year}`;
+  document.getElementById('reportTitle').textContent = title;
+  
+  // Mostrar tabla
+  document.getElementById('reportContainer').style.display = 'block';
+  document.getElementById('noDataMessage').style.display = 'none';
+  document.getElementById('printBtn').style.display = 'inline-block';
+}
+
+function renderTable(participantData, columns, months) {
+  const wrapper = document.getElementById('summaryTableWrapper');
+  
+  // Etiquetas de columnas
+  const columnLabels = {
+    'DISCURSO_TESOROS': 'Discurso<br>Tesoros',
+    'PERLAS': 'Perlas<br>Escondidas',
+    'LECTURA': 'Lectura<br>Biblia',
+    'EMPIECE_CONV': 'Empiece<br>Convers.',
+    'REVISITAS': 'Haga<br>Revisitas',
+    'DISCIPULOS': 'Haga<br>Discípulos',
+    'EXPLIQUE': 'Explique<br>Creencias',
+    'DISCURSO_MM': 'Discurso',
+    'ANALISIS': 'Análisis<br>Auditorio',
+    'NECESIDADES': 'Necesidad<br>Congr.',
+    'ESPECIAL': 'Asignación<br>Especial',
+    'ESTUDIO_CONDUCTOR': 'Estudio<br>Cond.',
+    'ESTUDIO_LECTOR': 'Estudio<br>Lect.',
+    'PRESIDENTE': 'Presidente',
+    'ORACION_INICIAL': 'Oración<br>Inicial',
+    'ORACION_FINAL': 'Oración<br>Final'
+  };
+  
+  // Definir grupos de secciones
+  const sectionGroups = {
+    'TESOROS': ['PRESIDENTE', 'ORACION_INICIAL', 'DISCURSO_TESOROS', 'PERLAS', 'LECTURA'],
+    'SEAMOS_MEJORES': ['EMPIECE_CONV', 'REVISITAS', 'DISCIPULOS', 'EXPLIQUE', 'DISCURSO_MM'],
+    'NUESTRA_VIDA': ['ANALISIS', 'NECESIDADES', 'ESPECIAL', 'ESTUDIO_CONDUCTOR', 'ESTUDIO_LECTOR', 'ORACION_FINAL']
+  };
+  
+  const groupLabels = {
+    'TESOROS': 'TESOROS DE LA BIBLIA',
+    'SEAMOS_MEJORES': 'SEAMOS MEJORES MAESTROS',
+    'NUESTRA_VIDA': 'NUESTRA VIDA CRISTIANA'
+  };
+  
+  // Ordenar participantes alfabéticamente
+  const sortedParticipants = Object.entries(participantData)
+    .sort((a, b) => a[1].name.localeCompare(b[1].name, 'es'));
+  
+  // Construir tabla como string HTML
+  let html = '<table class="summary-table"><thead>';
+  
+  // Primera fila: Encabezados de secciones
+  html += '<tr class="section-group-row">';
+  html += '<th class="name-header section-group" rowspan="2">NOMBRE</th>';
+  
+  // Calcular colspan para cada grupo
+  Object.entries(sectionGroups).forEach(([groupKey, groupColumns]) => {
+    const visibleColumns = groupColumns.filter(col => columns.includes(col));
+    if (visibleColumns.length > 0) {
+      html += `<th class="section-group-header" colspan="${visibleColumns.length}">${groupLabels[groupKey]}</th>`;
+    }
+  });
+  
+  html += '</tr>';
+  
+  // Segunda fila: Encabezados de columnas individuales
+  html += '<tr>';
+  
+  columns.forEach(col => {
+    html += `<th class="section-header">${columnLabels[col] || col}</th>`;
+  });
+  
+  html += '</tr></thead><tbody>';
+  
+  // Filas de participantes
+  sortedParticipants.forEach(([id, data]) => {
+    const genderClass = data.gender === 'F' ? ' female' : '';
+    html += '<tr>';
+    html += `<td class="name-cell${genderClass}">${data.name}</td>`;
+    
+    columns.forEach(col => {
+      const assignments = data.assignments[col] || [];
+      let content = '';
+      if (assignments.length > 0) {
+        content = assignments.map(a => {
+          if (a.unfulfilled) {
+            return `<span class="unfulfilled">${a.week}</span>`;
+          }
+          return a.week;
+        }).join(', ');
+      }
+      html += `<td class="assignment-cell">${content}</td>`;
+    });
+    
+    html += '</tr>';
+  });
+  
+  html += '</tbody></table>';
+  
+  wrapper.innerHTML = html;
+}
+
+// Event listeners
+document.getElementById('generateReportBtn').addEventListener('click', generateReport);
+
+document.getElementById('printBtn').addEventListener('click', () => {
+  window.print();
+});
+
+// Cargar datos al iniciar
+loadData();
+</script>
+</body>
+</html>

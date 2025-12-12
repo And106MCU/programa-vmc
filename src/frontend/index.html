@@ -1,0 +1,3194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Programa Vida y Ministerio Cristianos</title>
+  <link rel="stylesheet" href="index.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+</head>
+<body>
+  <div class="main-layout">
+    <!-- Sidebar con lista de programas guardados -->
+    <div class="sidebar">
+      <h3>Programas Guardados</h3>
+      <div id="savedSchedulesList"></div>
+    </div>
+
+    <!-- Contenido principal -->
+    <div class="container">
+      <div class="header">
+        <div class="nav">
+          <a href="/participantes.html">Gestionar Participantes →</a>
+          <a href="/resumen.html">Ver Resumen Bimestral →</a>
+        </div>
+        <h1>Programa Vida y Ministerio Cristianos</h1>
+      </div>
+
+      <div class="content">
+        <h2>Generar Programa desde JW.org</h2>
+        <div class="controls">
+          <label>Fecha inicio (YYYY-MM-DD)
+            <input type="date" id="fechaInicio" />
+          </label>
+          <label>Fecha fin (YYYY-MM-DD)
+            <input type="date" id="fechaFin" />
+          </label>
+          <button id="genBtn">Generar Programa</button>
+        </div>
+
+        <div id="currentScheduleInfo" style="display: none;">
+          <h3 id="scheduleTitle"></h3>
+          <div style="margin: 10px 0;">
+            <button id="saveScheduleBtn" class="btn-save">Guardar Programa</button>
+            <button id="generatePdfBtn" class="btn-generate">Generar PDF</button>
+            <button id="generateS89Btn" class="btn-generate" style="background: #8e44ad;">Generar S-89</button>
+            <button id="autoAssignBtn" class="btn-auto">Auto-Asignar</button>
+            <button id="clearAllBtn" class="btn-clear">Limpiar Todo</button>
+          </div>
+        </div>
+
+        <h2>Resultado del Programa</h2>
+        <div id="warnings"></div>
+        <div class="table-container">
+          <table id="scheduleTable">
+            <thead>
+              <tr><th>Sección</th><th>Tipo</th><th>Asignar</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de selección de participante -->
+  <div id="participantModal" class="participant-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="h2e">Seleccionar Participante</h2>
+        <button class="modal-close" id="modalClose">&times;</button>
+      </div>
+      
+      <div class="part-title" id="modalPartTitle">
+        Parte: [Nombre de la parte]
+      </div>
+      
+      <div class="modal-body">
+        <div class="modal-left">
+          <div class="modal-search-container">
+            <input 
+              type="text" 
+              class="modal-search-input" 
+              id="modalSearch" 
+              placeholder="Buscar"
+            />
+          </div>
+          
+          <div class="modal-filters">
+            <label>
+              <input type="checkbox" id="filterShowEveryone" checked />
+              Mostrar Todos
+            </label>
+            <label>
+              <input type="checkbox" id="filterSortByRecent" />
+              Ordenar por Participación Reciente
+            </label>
+          </div>
+          
+          <div class="participants-list">
+            <table class="participant-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Reciente</th>
+                  <th>Participación Reciente</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="modalParticipantsList">
+                <!-- Se llenará dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+        
+        <div class="modal-right">
+          <div class="history-section">
+            <h3>Historial de Participaciones</h3>
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo de Participación</th>
+                  <th>Asistente</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="modalHistoryList">
+                <!-- Se llenará dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+          
+          <div class="fulfillment-section" id="fulfillmentSection" style="display: none; margin-top: 15px; padding: 15px; background: #f9f9f9; border-radius: 8px; border: 1px solid #ddd;">
+            <h4 style="margin: 0 0 10px 0; color: #333;">Estado de la Asignación</h4>
+            <div style="margin-bottom: 10px;">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" id="partNotFulfilled" style="width: 18px; height: 18px;" />
+                <span style="color: #c0392b; font-weight: 500;">No Cumplió</span>
+              </label>
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 5px; font-weight: 500; color: #555;">Notas de la asignación:</label>
+              <textarea id="partNotes" placeholder="Agregar notas sobre esta asignación..." style="width: 100%; height: 60px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; resize: vertical; font-family: inherit;"></textarea>
+            </div>
+            <button id="saveFulfillmentBtn" class="btn-save" style="margin-top: 10px; padding: 6px 15px;">Guardar Estado</button>
+          </div>
+          
+          <div class="notes-section">
+            <h4>Notas del Participante</h4>
+            <div class="notes-content" id="modalNotes">
+              <!-- Notas del participante -->
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <div class="modal-footer-left">
+          <button class="modal-btn modal-btn-clear" id="modalClearBtn">
+            Limpiar
+          </button>
+        </div>
+        <div class="modal-footer-right">
+          <button class="modal-btn modal-btn-ok" id="modalOkBtn" disabled>
+            OK
+          </button>
+          <button class="modal-btn modal-btn-cancel" id="modalCancelBtn">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Generar S-89 -->
+  <div id="s89Modal" class="participant-modal">
+    <div class="modal-dialog" style="max-width: 900px;">
+      <div class="modal-header">
+        <h3>Generar Asignaciones S-89</h3>
+        <button class="modal-close" id="s89ModalClose">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <div style="display: flex; gap: 20px;">
+          <!-- Panel izquierdo: Selección -->
+          <div style="width: 250px; border-right: 1px solid #ddd; padding-right: 15px;">
+            <div style="margin-bottom: 15px;">
+              <label style="display: block; margin-bottom: 8px; font-weight: 500;">Bimestre:</label>
+              <select id="s89MonthSelect" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px;">
+                <option value="">-- Seleccione --</option>
+              </select>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+              <label style="display: block; margin-bottom: 8px; font-weight: 500;">Día de reunión:</label>
+              <select id="s89MeetingDay" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px;">
+                <option value="1">Lunes</option>
+                <option value="2">Martes</option>
+                <option value="3">Miércoles</option>
+                <option value="4">Jueves</option>
+                <option value="5" selected>Viernes</option>
+                <option value="6">Sábado</option>
+                <option value="0">Domingo</option>
+              </select>
+            </div>
+            
+            <div style="margin-bottom: 10px;">
+              <label style="display: block; margin-bottom: 8px; font-weight: 500;">Seleccionar semanas:</label>
+              <div style="margin-bottom: 8px;">
+                <button id="s89SelectAll" class="btn-auto" style="padding: 4px 8px; font-size: 11px; margin-right: 5px;">Todas</button>
+                <button id="s89SelectNone" class="btn-clear" style="padding: 4px 8px; font-size: 11px;">Ninguna</button>
+              </div>
+              <div id="s89WeeksList" style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 8px; background: #fff;">
+                <p style="color: #999; font-size: 12px; text-align: center;">Seleccione un bimestre</p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Panel derecho: Preview -->
+          <div style="flex: 1;">
+            <label style="display: block; margin-bottom: 8px; font-weight: 500;">Asignaciones a generar:</label>
+            <div id="s89Preview" style="background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; padding: 10px; max-height: 320px; overflow-y: auto;">
+              <p style="text-align: center; color: #666; font-size: 13px;">Seleccione semanas para ver las asignaciones</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button class="modal-btn modal-btn-cancel" id="s89ModalCancelBtn">Cancelar</button>
+          <button class="modal-btn modal-btn-ok" id="s89GenerateBtn" disabled>Generar PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Generar PDF -->
+  <div id="pdfModal" class="participant-modal">
+    <div class="modal-dialog" style="max-width: 90%; max-height: 90vh;">
+      <div class="modal-header">
+        <h3>Generar PDF del Programa</h3>
+        <button class="modal-close" id="pdfModalClose">&times;</button>
+      </div>
+      
+      <div class="modal-body" style="display: flex; gap: 20px;">
+        <!-- Panel izquierdo: Selección -->
+        <div style="width: 300px; border-right: 1px solid #ddd; padding-right: 20px;">
+          <h4 style="margin-bottom: 15px;">Seleccionar Período</h4>
+          
+          <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: 500;">Bimestre:</label>
+            <select id="pdfMonthSelect" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+              <option value="">-- Seleccione un bimestre --</option>
+            </select>
+          </div>
+          
+          <div style="margin-bottom: 15px;">
+            <button id="pdfPreviewBtn" class="btn-generate" style="width: 100%; margin: 0;">
+              Generar Previsualización
+            </button>
+          </div>
+          
+          <div style="margin-bottom: 15px;">
+            <button id="pdfDownloadBtn" class="btn-save" style="width: 100%; margin: 0;" disabled>
+              Descargar PDF
+            </button>
+          </div>
+        </div>
+        
+        <!-- Panel derecho: Previsualización -->
+        <div style="flex: 1; overflow: auto;">
+          <h4 style="margin-bottom: 15px;">Previsualización</h4>
+          <div id="pdfPreview" style="border: 1px solid #ddd; min-height: 400px; background: #f5f5f5; padding: 20px;">
+            <p style="text-align: center; color: #666; padding: 40px;">
+              Seleccione un período y haga clic en "Generar Previsualización"
+            </p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button class="modal-btn modal-btn-cancel" id="pdfModalCancelBtn">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+let participants = [];
+let currentSchedule = [];
+let currentScheduleData = null; // Guardar datos completos del programa actual
+let savedMonths = []; // Lista de meses guardados
+let currentWeekFilter = null; // Filtro de semana actual
+
+async function loadParticipants() {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 segundos
+    
+    const res = await fetch('/api/participants', { 
+      signal: controller.signal,
+      cache: 'no-cache'
+    });
+    
+    clearTimeout(timeoutId);
+    
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+    }
+    
+    participants = await res.json();
+  } catch (error) {
+    console.error('Error cargando participantes:', error);
+    if (error.name === 'AbortError') {
+      alert('Timeout cargando participantes. Verifica la conexión.');
+    } else {
+      alert('Error cargando participantes: ' + error.message);
+    }
+  }
+}
+
+function getSectionName(typeCode) {
+  const sectionMap = {
+    'PRESIDENTE': 'Apertura',
+    'ORACION_INICIAL': 'Apertura',
+    'DISCURSO_TESOROS_1': 'Tesoros de la Biblia',
+    'PERLAS': 'Tesoros de la Biblia',
+    'LECTURA': 'Tesoros de la Biblia',
+    'EMP_CONV': 'Seamos Mejores Maestros',
+    'REV': 'Seamos Mejores Maestros',
+    'DISC': 'Seamos Mejores Maestros',
+    'EXPLIQUE': 'Seamos Mejores Maestros',
+    'DISCURSO_MM': 'Seamos Mejores Maestros',
+    'ANALISIS': 'Nuestra Vida Cristiana',
+    'NECESIDADES': 'Nuestra Vida Cristiana',
+    'ESPECIAL': 'Nuestra Vida Cristiana',
+    'ESTUDIO': 'Nuestra Vida Cristiana',
+    'ORACION_FINAL': 'Cierre'
+  };
+  return sectionMap[typeCode] || '';
+}
+
+function getSectionClass(typeCode) {
+  const classMap = {
+    'PRESIDENTE': 'section-fija',
+    'ORACION_INICIAL': 'section-fija',
+    'DISCURSO_TESOROS_1': 'section-tesoros',
+    'PERLAS': 'section-tesoros',
+    'LECTURA': 'section-tesoros',
+    'EMP_CONV': 'section-maestros',
+    'REV': 'section-maestros',
+    'DISC': 'section-maestros',
+    'EXPLIQUE': 'section-maestros',
+    'DISCURSO_MM': 'section-maestros',
+    'ANALISIS': 'section-vida',
+    'NECESIDADES': 'section-vida',
+    'ESPECIAL': 'section-vida',
+    'ESTUDIO': 'section-vida',
+    'ORACION_FINAL': 'section-fija'
+  };
+  return classMap[typeCode] || '';
+}
+
+function getParticipantName(id) {
+  const p = participants.find(p => p.id === id);
+  return p ? `${p.firstName} ${p.lastName}` : id;
+}
+
+function getTypeName(typeCode) {
+  const typeNames = {
+    'PRESIDENTE': 'Presidente',
+    'ORACION_INICIAL': 'Oración Inicial',
+    'DISCURSO_TESOROS_1': 'Discurso (Tesoros)',
+    'PERLAS': 'Perlas Escondidas',
+    'LECTURA': 'Lectura de la Biblia',
+    'EMP_CONV': 'Empiece Conversaciones',
+    'REV': 'Haga Revisitas',
+    'DISC': 'Haga Discípulos',
+    'EXPLIQUE': 'Explique sus Creencias',
+    'DISCURSO_MM': 'Discurso (MM)',
+    'ANALISIS': 'Análisis con el Auditorio',
+    'NECESIDADES': 'Necesidades de la Congregación',
+    'ESPECIAL': 'Asignación Especial',
+    'ESTUDIO': 'Estudio Bíblico de la Congregación',
+    'ORACION_FINAL': 'Oración Final'
+  };
+  return typeNames[typeCode] || typeCode;
+}
+
+function createParticipantSelector(partId, currentIds = [], typeCode = '') {
+  const container = document.createElement('div');
+  container.className = 'assign-cell';
+
+  
+  currentIds.forEach((id, index) => {
+    const button = document.createElement('button');
+    button.className = 'participant-select';
+    button.textContent = getParticipantName(id) || `Participante ${index + 1}`;
+    button.dataset.partId = partId;
+    button.dataset.index = index;
+    button.dataset.selectedId = id;
+    
+    button.addEventListener('click', () => {
+      openParticipantModal(partId, index, id);
+    });
+    
+    container.appendChild(button);
+  });
+  
+  return container;
+}
+
+async function updateAssignment(partId, participantIndex, newParticipantId) {
+  // Actualizar en memoria local primero
+  const part = currentSchedule.find(p => p.id === partId);
+  if (part) {
+    part.participantIds[participantIndex] = newParticipantId;
+  }
+  
+  // Mostrar botón de guardar cuando hay cambios
+  document.getElementById('saveScheduleBtn').style.display = 'inline-block';
+  
+  // Enviar actualización al servidor
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    
+    await fetch('/api/assignments/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ partId, participantIndex, participantId: newParticipantId }),
+      signal: controller.signal
+    });
+    
+    clearTimeout(timeoutId);
+  } catch (error) {
+    console.error('Error actualizando asignación:', error);
+    if (error.name !== 'AbortError') {
+      console.warn('Asignación guardada localmente pero no sincronizada con servidor');
+    }
+  }
+}
+
+// Configuración global de semanas especiales (temporal hasta guardar)
+let weekSpecialConfigs = {};
+
+// Tipos de semanas especiales
+const SPECIAL_WEEK_TYPES = {
+  'normal': 'Normal',
+  'asamblea_regional': 'Asamblea Regional',
+  'asamblea_circuito': 'Asamblea de Circuito',
+  'conmemoracion': 'Conmemoración',
+  'visita_superintendente': 'Visita del Superintendente'
+};
+
+function getSpecialWeekConfig(weekDate) {
+  // Primero revisar en weekSpecialConfigs temporal (cambios no guardados)
+  if (weekSpecialConfigs[weekDate]) {
+    return weekSpecialConfigs[weekDate];
+  }
+  
+  // Buscar en savedMonths (meses guardados en el sidebar)
+  for (const month of savedMonths) {
+    if (month.weeks) {
+      const week = month.weeks.find(w => w.weekDate === weekDate);
+      if (week && week.specialWeek) {
+        return week.specialWeek;
+      }
+    }
+  }
+  
+  // Buscar en currentScheduleData si existe
+  if (currentScheduleData && currentScheduleData.semanas) {
+    for (const item of currentScheduleData.semanas) {
+      // item puede ser un mes o una semana directa
+      if (item.weeks) {
+        const week = item.weeks.find(w => w.weekDate === weekDate);
+        if (week && week.specialWeek) {
+          return week.specialWeek;
+        }
+      } else if (item.weekDate === weekDate && item.specialWeek) {
+        return item.specialWeek;
+      }
+    }
+  }
+  
+  return { type: 'normal' };
+}
+
+async function saveSpecialWeekConfig(monthId, weekDate, config) {
+  try {
+    const res = await fetch(`/api/weeks/${monthId}/${weekDate}/special`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ specialWeek: config.type === 'normal' ? null : config })
+    });
+    if (!res.ok) throw new Error('Error guardando configuración');
+    
+    // Actualizar en memoria también
+    weekSpecialConfigs[weekDate] = config;
+    
+    // Recargar meses guardados
+    await loadSavedMonths();
+    
+    return true;
+  } catch (error) {
+    console.error('Error guardando semana especial:', error);
+    return false;
+  }
+}
+
+function renderSchedule(data) {
+  const tbody = document.querySelector('#scheduleTable tbody');
+  tbody.innerHTML = '';
+  
+  // Agrupar por semanas para separación visual
+  const weekGroups = {};
+  data.parts.forEach(p => {
+    if (!weekGroups[p.weekDate]) {
+      weekGroups[p.weekDate] = [];
+    }
+    weekGroups[p.weekDate].push(p);
+  });
+  
+  // Obtener mes actual para guardar configuraciones
+  let currentMonthId = null;
+  if (currentScheduleData && currentScheduleData.semanas && currentScheduleData.semanas[0]) {
+    currentMonthId = currentScheduleData.semanas[0].id;
+  }
+  
+  Object.keys(weekGroups).sort().forEach(weekDate => {
+    const specialConfig = getSpecialWeekConfig(weekDate);
+    
+    // Separador de semana
+    const weekSeparator = document.createElement('tr');
+    weekSeparator.className = 'week-separator';
+    const separatorCell = document.createElement('td');
+    separatorCell.colSpan = 3;
+    
+    // Calcular el lunes de esa semana (parsear fecha manualmente para evitar problemas de timezone)
+    const [year, month, day] = weekDate.split('-').map(Number);
+    const meetingDate = new Date(year, month - 1, day); // mes es 0-indexado en JS
+    const dayOfWeek = meetingDate.getDay(); // 0 = Domingo, 1 = Lunes, etc.
+    const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // Si es domingo, retroceder 6 días
+    const mondayDate = new Date(meetingDate);
+    mondayDate.setDate(meetingDate.getDate() + daysToMonday);
+    
+    // Crear contenedor para fecha y selector
+    const separatorContent = document.createElement('div');
+    separatorContent.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 10px;';
+    
+    const weekLabel = document.createElement('span');
+    weekLabel.textContent = `Semana del ${mondayDate.toLocaleDateString('es-ES', { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    })}`;
+    separatorContent.appendChild(weekLabel);
+    
+    // Selector de semana especial (siempre visible)
+    const selectContainer = document.createElement('div');
+    selectContainer.style.cssText = 'display: flex; align-items: center; gap: 5px;';
+    
+    const select = document.createElement('select');
+    select.className = 'special-week-select';
+    select.dataset.weekDate = weekDate;
+    if (currentMonthId) {
+      select.dataset.monthId = currentMonthId;
+    }
+    
+    Object.entries(SPECIAL_WEEK_TYPES).forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      if (specialConfig.type === value) option.selected = true;
+      select.appendChild(option);
+    });
+    
+    select.addEventListener('change', async (e) => {
+      const newType = e.target.value;
+      const wDate = e.target.dataset.weekDate;
+      const mId = e.target.dataset.monthId;
+      
+      let config = { type: newType };
+      
+      // Si es visita de superintendente, mantener datos anteriores si existen
+      if (newType === 'visita_superintendente') {
+        config.discourseTitle = specialConfig.discourseTitle || '';
+        config.superintendentName = specialConfig.superintendentName || '';
+      }
+      
+      weekSpecialConfigs[wDate] = config;
+      
+      // Mostrar botón de guardar cuando hay cambios
+      document.getElementById('saveScheduleBtn').style.display = 'inline-block';
+      
+      // Limpiar asignaciones de la semana si es semana especial (no normal ni visita superintendente)
+      if (newType !== 'normal' && newType !== 'visita_superintendente') {
+        // Limpiar todas las asignaciones de esta semana en currentSchedule
+        currentSchedule.forEach(part => {
+          if (part.weekDate === wDate) {
+            part.participantIds = part.participantIds.map(() => null);
+          }
+        });
+        // También limpiar en data.weeks si existe
+        if (data && data.weeks) {
+          const week = data.weeks.find(w => w.weekDate === wDate);
+          if (week && week.parts) {
+            week.parts.forEach(part => {
+              part.participantIds = part.participantIds.map(() => null);
+            });
+          }
+        }
+      }
+      
+      // Si hay monthId guardado, guardar en servidor
+      if (mId) {
+        await saveSpecialWeekConfig(mId, wDate, config);
+        
+        // Recargar la semana actual
+        if (currentWeekFilter === wDate) {
+          await loadWeek(mId, wDate);
+          return;
+        }
+      }
+      
+      // Re-renderizar
+      renderSchedule(data);
+    });
+    
+    selectContainer.appendChild(select);
+    separatorContent.appendChild(selectContainer);
+    
+    separatorCell.appendChild(separatorContent);
+    weekSeparator.appendChild(separatorCell);
+    tbody.appendChild(weekSeparator);
+    
+    // Si es semana especial (no normal y no visita superintendente), mostrar solo el banner
+    if (specialConfig.type !== 'normal' && specialConfig.type !== 'visita_superintendente') {
+      const specialRow = document.createElement('tr');
+      specialRow.className = 'special-week-row';
+      const specialCell = document.createElement('td');
+      specialCell.colSpan = 3;
+      specialCell.className = 'special-week-cell';
+      specialCell.innerHTML = `<div class="special-week-banner">${SPECIAL_WEEK_TYPES[specialConfig.type]}</div>`;
+      specialRow.appendChild(specialCell);
+      tbody.appendChild(specialRow);
+      return; // No mostrar más partes para esta semana
+    }
+    
+    // Partes de la semana con sección solo cuando cambia
+    const partsInWeek = weekGroups[weekDate];
+    
+    // Filtrar solo canciones (mantener oraciones)
+    let partsToShow = partsInWeek.filter(p => 
+      !['CANCION_INICIAL', 'CANCION_INTERMEDIA', 'CANCION_FINAL'].includes(p.typeCode)
+    );
+    
+    // Si es visita de superintendente, reemplazar ESTUDIO con discurso
+    const isVisitaSuperintendente = specialConfig.type === 'visita_superintendente';
+    
+    partsToShow.forEach((p, idx) => {
+      const currentSection = getSectionName(p.typeCode);
+      
+      // Si es visita de superintendente y es el ESTUDIO, mostrar discurso especial
+      if (isVisitaSuperintendente && p.typeCode === 'ESTUDIO') {
+        // Agregar banner de visita antes del discurso
+        if (idx === partsToShow.findIndex(pt => pt.typeCode === 'ESTUDIO')) {
+          const bannerRow = document.createElement('tr');
+          bannerRow.className = 'visita-banner-row';
+          const bannerCell = document.createElement('td');
+          bannerCell.colSpan = 3;
+          bannerCell.innerHTML = `<div class="visita-superintendente-banner">SEMANA DE LA VISITA DEL SUPERINTENDENTE DE CIRCUITO</div>`;
+          bannerRow.appendChild(bannerCell);
+          tbody.appendChild(bannerRow);
+        }
+        
+        const tr = document.createElement('tr');
+        tr.className = getSectionClass(p.typeCode);
+        
+        const sectionCell = document.createElement('td');
+        sectionCell.textContent = ''; // No mostrar sección
+        tr.appendChild(sectionCell);
+        
+        const typeCell = document.createElement('td');
+        typeCell.innerHTML = `
+          <div style="margin-bottom: 5px;"><strong>Visita del Superintendente de Circuito. Discurso de servicio:</strong></div>
+          <input type="text" 
+            class="superintendente-input discourse-title-input" 
+            data-week-date="${weekDate}" 
+            data-month-id="${currentMonthId || ''}"
+            data-field="discourseTitle"
+            placeholder="Título del discurso..."
+            value="${specialConfig.discourseTitle || ''}"
+            style="width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 4px; font-style: italic;"
+          />
+        `;
+        tr.appendChild(typeCell);
+        
+        const assignCell = document.createElement('td');
+        // Input para nombre del superintendente
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'superintendente-input superintendent-name-input';
+        nameInput.dataset.weekDate = weekDate;
+        nameInput.dataset.monthId = currentMonthId || '';
+        nameInput.dataset.field = 'superintendentName';
+        nameInput.placeholder = 'Nombre del Superintendente...';
+        nameInput.value = specialConfig.superintendentName || '';
+        nameInput.style.cssText = 'width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 4px; font-weight: bold;';
+        assignCell.appendChild(nameInput);
+        tr.appendChild(assignCell);
+        
+        tbody.appendChild(tr);
+        return;
+      }
+      
+      // Si es visita de superintendente y es la oración final, usar nombre del superintendente
+      if (isVisitaSuperintendente && p.typeCode === 'ORACION_FINAL') {
+        const tr = document.createElement('tr');
+        tr.className = getSectionClass(p.typeCode);
+        
+        const sectionCell = document.createElement('td');
+        sectionCell.textContent = '';
+        tr.appendChild(sectionCell);
+        
+        const typeCell = document.createElement('td');
+        typeCell.textContent = 'Palabras de conclusión (3 mins.) y oración';
+        tr.appendChild(typeCell);
+        
+        const assignCell = document.createElement('td');
+        const nameSpan = document.createElement('span');
+        nameSpan.style.cssText = 'font-weight: bold; color: #333;';
+        nameSpan.textContent = specialConfig.superintendentName || '(Superintendente)';
+        assignCell.appendChild(nameSpan);
+        tr.appendChild(assignCell);
+        
+        tbody.appendChild(tr);
+        return;
+      }
+      
+      const tr = document.createElement('tr');
+      tr.className = getSectionClass(p.typeCode);
+      
+      const sectionCell = document.createElement('td');
+      
+      // Solo mostrar texto si es diferente a la sección anterior del elemento previo
+      if (idx === 0 || getSectionName(partsToShow[idx - 1].typeCode) !== currentSection) {
+        sectionCell.textContent = currentSection;
+      } else {
+        sectionCell.textContent = ''; // Celda vacía
+      }
+      tr.appendChild(sectionCell);
+      
+      const typeCell = document.createElement('td');
+      // Usar el título original con números del scraping
+      const displayName = p.metadata?.titulo_original || p.metadata?.name || getTypeName(p.typeCode);
+      const duracion = p.metadata?.duracion ? ` (${p.metadata.duracion} min)` : '';
+      typeCell.textContent = displayName + duracion;
+      tr.appendChild(typeCell);
+      
+      const assignCell = document.createElement('td');
+      assignCell.appendChild(createParticipantSelector(p.id, p.participantIds, p.typeCode));
+      tr.appendChild(assignCell);
+      
+      tbody.appendChild(tr);
+    });
+  });
+  
+  const wDiv = document.getElementById('warnings');
+  if (data.warnings && data.warnings.length > 0) {
+    wDiv.innerHTML = data.warnings.map(w => `<div class='warn'>${w}</div>`).join('');
+  } else {
+    wDiv.innerHTML = '';
+  }
+  
+  // Event listener para inputs de superintendente (usando delegación)
+  tbody.addEventListener('input', async (e) => {
+    if (e.target.classList.contains('superintendente-input')) {
+      const input = e.target;
+      const wDate = input.dataset.weekDate;
+      const mId = input.dataset.monthId;
+      const field = input.dataset.field;
+      const value = input.value;
+      
+      // Actualizar configuración en memoria
+      if (!weekSpecialConfigs[wDate]) {
+        weekSpecialConfigs[wDate] = { type: 'visita_superintendente' };
+      }
+      weekSpecialConfigs[wDate][field] = value;
+      
+      // Mostrar botón de guardar
+      document.getElementById('saveScheduleBtn').style.display = 'inline-block';
+    }
+  });
+  
+  // Guardar al perder foco (blur) para persistir en servidor
+  tbody.addEventListener('blur', async (e) => {
+    if (e.target.classList.contains('superintendente-input')) {
+      const input = e.target;
+      const wDate = input.dataset.weekDate;
+      const mId = input.dataset.monthId;
+      
+      if (mId && weekSpecialConfigs[wDate]) {
+        await saveSpecialWeekConfig(mId, wDate, weekSpecialConfigs[wDate]);
+      }
+    }
+  }, true); // Usar capture para blur
+}
+
+document.getElementById('genBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('genBtn');
+  
+  try {
+    btn.disabled = true;
+    btn.textContent = 'Generando desde JW.org...';
+    
+    await loadParticipants();
+    
+    const fechaInicio = document.getElementById('fechaInicio').value;
+    const fechaFin = document.getElementById('fechaFin').value;
+    
+    if (!fechaInicio || !fechaFin) {
+      alert('Por favor selecciona ambas fechas');
+      btn.disabled = false;
+      btn.textContent = 'Generar Programa';
+      return;
+    }
+    
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 180000); // 3 minutos
+    
+    const res = await fetch('/api/generate-from-jw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fechaInicio, fechaFin }),
+      signal: controller.signal
+    });
+    
+    clearTimeout(timeoutId);
+    
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({ error: 'Error desconocido' }));
+      throw new Error(errorData.error || 'Error del servidor');
+    }
+    
+    const data = await res.json();
+    
+    // Guardar datos completos para poder guardar el programa
+    currentScheduleData = {
+      fechaInicio,
+      fechaFin,
+      parts: data.parts,
+      semanas: data.semanas || []
+    };
+    
+    currentSchedule = data.parts;
+    renderSchedule(data);
+    
+    // Mostrar botón de guardar
+    document.getElementById('currentScheduleInfo').style.display = 'block';
+    document.getElementById('scheduleTitle').textContent = `Programa ${fechaInicio} a ${fechaFin}`;
+    document.getElementById('saveScheduleBtn').style.display = 'inline-block';
+    
+    document.getElementById('warnings').innerHTML = 
+      `<div style="color: green; padding: 10px; background: #e8f5e9;">
+        ✓ Programa generado: ${data.semanas.length} semanas, ${data.parts.length} partes
+      </div>`;
+    
+  } catch (error) {
+    console.error('Error generando programa:', error);
+    let errorMsg = 'Error desconocido';
+    
+    if (error.name === 'AbortError') {
+      errorMsg = 'Timeout obteniendo datos de JW.org. El proceso tomó más de 3 minutos.';
+    } else if (error.message.includes('fetch')) {
+      errorMsg = 'No se pudo conectar al servidor. Verifica que esté corriendo en http://localhost:3000';
+    } else {
+      errorMsg = error.message;
+    }
+    
+    document.getElementById('warnings').innerHTML = 
+      `<div style="color: red; padding: 10px; background: #fee;">
+        <strong>Error:</strong> ${errorMsg}
+      </div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Generar Programa';
+  }
+});
+
+// Funciones para meses guardados
+async function loadSavedMonths() {
+  try {
+    const res = await fetch('/api/months');
+    if (!res.ok) throw new Error('Error cargando meses');
+    savedMonths = await res.json();
+    renderSavedMonths();
+  } catch (error) {
+    console.error('Error cargando meses guardados:', error);
+  }
+}
+
+function formatWeekRangeLabel(weekDateStr) {
+  if (!weekDateStr) return '';
+  const parts = weekDateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return '';
+  }
+  const [year, month, day] = parts;
+  const startDate = new Date(year, month - 1, day);
+  const endDate = new Date(startDate);
+  endDate.setDate(startDate.getDate() + 6);
+  const monthNamesShort = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  
+  // Verificar si la semana cruza entre meses
+  if (startDate.getMonth() !== endDate.getMonth()) {
+    return `${monthNamesShort[startDate.getMonth()]} ${String(startDate.getDate()).padStart(2, '0')}-${monthNamesShort[endDate.getMonth()]} ${String(endDate.getDate()).padStart(2, '0')}`;
+  }
+  return `${monthNamesShort[startDate.getMonth()]} ${String(startDate.getDate()).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
+}
+
+function renderSavedMonths() {
+  const container = document.getElementById('savedSchedulesList');
+  if (savedMonths.length === 0) {
+    container.innerHTML = '<p style="color: #7f8c8d; font-style: italic;">No hay meses guardados</p>';
+    return;
+  }
+  
+  // Obtener mes y año actual
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  
+  container.innerHTML = savedMonths.map(month => {
+    // Verificar si es el mes actual
+    const isCurrentMonth = month.month === currentMonth && month.year === currentYear;
+    const expandedClass = isCurrentMonth ? 'expanded' : '';
+    const collapsedClass = isCurrentMonth ? '' : 'collapsed';
+    
+    return `
+    <div class="month-group">
+      <div class="month-header ${collapsedClass}" onclick="toggleMonth(this)">
+        <span>${month.monthName}</span>
+        <span class="toggle-icon">▼</span>
+        <button class="schedule-delete" style="margin-left: auto;" onclick="event.stopPropagation(); deleteMonth('${month.id}')">×</button>
+      </div>
+      <div class="weeks-list ${expandedClass}">
+        ${month.weeks.map(week => `
+          <div class="week-item" onclick="loadWeek('${month.id}', '${week.weekDate}', event)">
+            <div class="week-date">${formatWeekRangeLabel(week.weekDate) || week.dateRange || ''}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `}).join('');
+}
+
+function toggleMonth(element) {
+  const weeksList = element.nextElementSibling;
+  element.classList.toggle('collapsed');
+  weeksList.classList.toggle('expanded');
+}
+
+async function loadMonth(monthId) {
+  try {
+    const res = await fetch(`/api/months/${monthId}`);
+    if (!res.ok) throw new Error('Error cargando mes');
+    const month = await res.json();
+    
+    // Cargar todas las partes del mes
+    const allParts = month.weeks.flatMap(w => w.parts);
+    currentSchedule = allParts;
+    currentWeekFilter = null;
+    
+    // Actualizar currentScheduleData para permitir generar PDF
+    currentScheduleData = {
+      fechaInicio: month.weeks[0]?.weekDate || '',
+      fechaFin: month.weeks[month.weeks.length - 1]?.weekDate || '',
+      parts: allParts,
+      semanas: month.weeks
+    };
+    
+    renderSchedule({ parts: allParts, semanas: [month] });
+    
+    document.getElementById('currentScheduleInfo').style.display = 'block';
+    document.getElementById('scheduleTitle').textContent = month.monthName;
+    document.getElementById('saveScheduleBtn').style.display = 'none';
+  } catch (error) {
+    console.error('Error cargando mes:', error);
+    alert('Error cargando mes');
+  }
+}
+
+async function loadWeek(monthId, weekDate, event) {
+  try {
+    const res = await fetch(`/api/months/${monthId}`);
+    if (!res.ok) throw new Error('Error cargando mes');
+    const month = await res.json();
+    
+    currentWeekFilter = weekDate;
+    
+    // Filtrar solo las partes de esta semana
+    const week = month.weeks.find(w => w.weekDate === weekDate);
+    if (!week) return;
+    
+    currentSchedule = week.parts;
+    
+    // Actualizar currentScheduleData para permitir generar PDF de esta semana
+    currentScheduleData = {
+      fechaInicio: week.weekDate,
+      fechaFin: week.weekDate,
+      parts: week.parts,
+      semanas: [week]
+    };
+    
+    renderSchedule({ parts: week.parts, semanas: [month] });
+    
+    document.getElementById('currentScheduleInfo').style.display = 'block';
+    const weekLabel = formatWeekRangeLabel(week.weekDate) || week.dateRange || '';
+    document.getElementById('scheduleTitle').textContent = `${month.monthName} - ${weekLabel}`;
+    document.getElementById('saveScheduleBtn').style.display = 'none';
+    
+    // Marcar semana activa
+    document.querySelectorAll('.week-item').forEach(item => item.classList.remove('active'));
+    if (event && event.target) {
+      const weekItem = event.target.closest('.week-item');
+      if (weekItem) weekItem.classList.add('active');
+    }
+  } catch (error) {
+    console.error('Error cargando semana:', error);
+  }
+}
+
+function adjustFontSizeToFit(doc, text, maxWidth, maxLines, startFontSize, minFontSize = 6.5) {
+  let fontSize = startFontSize;
+  doc.setFontSize(fontSize);
+  
+  while (fontSize > minFontSize) {
+    const lines = doc.splitTextToSize(text, maxWidth);
+    if (lines.length <= maxLines) {
+      return { fontSize, lines };
+    }
+    fontSize -= 0.5;
+    doc.setFontSize(fontSize);
+  }
+  
+  // Devolver con el tamaño mínimo
+  doc.setFontSize(minFontSize);
+  return { fontSize: minFontSize, lines: doc.splitTextToSize(text, maxWidth) };
+}
+
+async function deleteMonth(monthId) {
+  if (!confirm('¿Eliminar este mes completo?')) return;
+  
+  try {
+    const res = await fetch(`/api/months/${monthId}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Error eliminando mes');
+    await loadSavedMonths();
+  } catch (error) {
+    console.error('Error eliminando mes:', error);
+    alert('Error eliminando mes');
+  }
+}
+
+// Botón para guardar programa actual (guarda por meses)
+document.getElementById('saveScheduleBtn').addEventListener('click', async () => {
+  if (!currentSchedule || currentSchedule.length === 0) {
+    alert('No hay programa para guardar');
+    return;
+  }
+  
+  try {
+    // Agregar información de semana especial a las partes antes de guardar
+    const partsWithSpecialWeek = currentSchedule.map(part => {
+      const specialConfig = weekSpecialConfigs[part.weekDate] || getSpecialWeekConfig(part.weekDate);
+      return {
+        ...part,
+        specialWeek: specialConfig.type !== 'normal' ? specialConfig : null
+      };
+    });
+    
+    const res = await fetch('/api/months/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        parts: partsWithSpecialWeek
+      })
+    });
+    
+    if (!res.ok) throw new Error('Error guardando');
+    
+    const result = await res.json();
+    
+    // Mostrar mensaje personalizado según el resultado
+    let alertMessage = result.message || `${result.months.length} mes(es) guardado(s) exitosamente`;
+    
+    if (result.weeksSkipped > 0) {
+      alertMessage += `\n\nNota: ${result.weeksSkipped} semana(s) sin asignaciones no se sobreescribieron porque ya existían.`;
+    }
+    
+    alert(alertMessage);
+    await loadSavedMonths();
+    document.getElementById('saveScheduleBtn').style.display = 'none';
+  } catch (error) {
+    console.error('Error guardando:', error);
+    alert('Error guardando programa');
+  }
+});
+
+// ============================================
+// AUTO-ASIGNACIÓN DE PARTICIPANTES
+// ============================================
+
+function autoAssignParticipants() {
+  // Filtrar solo participantes activos
+  const activeParticipants = participants.filter(p => p.active !== false);
+  const males = activeParticipants.filter(p => p.gender === 'M');
+  const females = activeParticipants.filter(p => p.gender === 'F');
+  
+  if (males.length === 0) {
+    alert('No hay participantes masculinos activos disponibles');
+    return;
+  }
+  
+  // Contador de asignaciones por participante (para evitar repeticiones)
+  const assignmentCount = {};
+  activeParticipants.forEach(p => assignmentCount[p.id] = 0);
+  
+  // Historial de últimas asignaciones por tipo (para evitar repetir en semanas consecutivas)
+  const lastAssignmentByType = {};
+  
+  // Función auxiliar para obtener el menos usado
+  function getLeastUsedParticipant(availableList, typeCode, excludeIds = []) {
+    const available = availableList.filter(p => !excludeIds.includes(p.id));
+    if (available.length === 0) return null;
+    
+    // Ordenar por menor cantidad de asignaciones
+    available.sort((a, b) => {
+      const countA = assignmentCount[a.id] || 0;
+      const countB = assignmentCount[b.id] || 0;
+      
+      // Preferir quien tenga menos asignaciones
+      if (countA !== countB) return countA - countB;
+      
+      // En caso de empate, aleatorio
+      return Math.random() - 0.5;
+    });
+    
+    // Evitar repetir el mismo participante en el mismo tipo muy seguido
+    const lastUsed = lastAssignmentByType[typeCode];
+    if (lastUsed && available.length > 1 && available[0].id === lastUsed) {
+      return available[1]; // Usar el segundo si el primero fue usado recientemente
+    }
+    
+    return available[0];
+  }
+  
+  // Función auxiliar para asignar
+  function assignParticipant(part, index, participant) {
+    if (participant) {
+      part.participantIds[index] = participant.id;
+      assignmentCount[participant.id]++;
+      lastAssignmentByType[part.typeCode] = participant.id;
+    }
+  }
+  
+  // Tipos que requieren solo varones
+  const maleOnlyTypes = [
+    // Apertura
+    'PRESIDENTE', 'ORACION_INICIAL',
+    // Tesoros de la Biblia
+    'DISCURSO_TESOROS_1', 'PERLAS', 'LECTURA',
+    // Nuestra Vida Cristiana (TODAS las partes)
+    'ANALISIS', 'NECESIDADES', 'ESPECIAL', 'ESTUDIO',
+    // Cierre
+    'ORACION_FINAL',
+    // Discurso en Seamos Mejores Maestros
+    'DISCURSO_MM'
+  ];
+  
+  // Filtros especiales por privilegio
+  const elders = activeParticipants.filter(p => p.privilege === 'Anciano');
+  const privileged = activeParticipants.filter(p => p.privilege === 'Anciano' || p.privilege === 'Siervo Ministerial');
+  
+  // Recorrer todas las partes del programa
+  currentSchedule.forEach((part, partIndex) => {
+    const section = getSectionName(part.typeCode);
+    const numParticipants = part.participantIds.length;
+    
+    // Determinar si requiere varones o puede ser mixto
+    const requiresMales = maleOnlyTypes.includes(part.typeCode);
+    const preferFemales = section === 'Seamos Mejores Maestros' && !requiresMales;
+    
+    // Asignar participantes según el tipo
+    for (let i = 0; i < numParticipants; i++) {
+      let participant = null;
+      const excludeIds = part.participantIds.slice(0, i).filter(id => id); // No repetir en la misma parte
+      
+      // REGLA 1: PRESIDENTE solo ancianos (en auto-asignación)
+      if (part.typeCode === 'PRESIDENTE') {
+        participant = getLeastUsedParticipant(elders, part.typeCode, excludeIds);
+      }
+      // REGLA 2: NECESIDADES, ANALISIS solo ancianos o siervos ministeriales
+      else if (part.typeCode === 'NECESIDADES' || part.typeCode === 'ANALISIS') {
+        participant = getLeastUsedParticipant(privileged, part.typeCode, excludeIds);
+      }
+      // REGLA 2b: ESTUDIO - Conductor (i=0) requiere privilegio, Lector (i=1) cualquier varón
+      else if (part.typeCode === 'ESTUDIO') {
+        if (i === 0) {
+          // Conductor: solo ancianos o siervos ministeriales
+          participant = getLeastUsedParticipant(privileged, part.typeCode, excludeIds);
+        } else {
+          // Lector: cualquier varón
+          participant = getLeastUsedParticipant(males, part.typeCode + '_LECTOR', excludeIds);
+        }
+      }
+      // REGLA 3: Otras asignaciones con varones requeridos
+      else if (requiresMales) {
+        participant = getLeastUsedParticipant(males, part.typeCode, excludeIds);
+      }
+      // REGLA 4: Preferir hermanas para Seamos Mejores Maestros (excepto discursos)
+      else if (preferFemales && females.length > 0) {
+        participant = getLeastUsedParticipant(females, part.typeCode, excludeIds);
+        
+        // Si no hay hermanas disponibles, usar varones
+        if (!participant) {
+          participant = getLeastUsedParticipant(males, part.typeCode, excludeIds);
+        }
+      }
+      // REGLA 5: Puede ser cualquiera
+      else {
+        participant = getLeastUsedParticipant(activeParticipants, part.typeCode, excludeIds);
+      }
+      
+      assignParticipant(part, i, participant);
+    }
+  });
+  
+  // Actualizar la tabla
+  renderSchedule({ parts: currentSchedule, semanas: currentScheduleData?.semanas || [] });
+  
+  // Mostrar botón de guardar
+  document.getElementById('saveScheduleBtn').style.display = 'inline-block';
+  
+  alert('Auto-asignación completada. Revisa y ajusta según sea necesario.');
+}
+
+// Botones Auto-asignar y Clear All
+document.getElementById('autoAssignBtn').addEventListener('click', () => {
+  if (!confirm('¿Auto-asignar participantes según las reglas de la congregación?\n\n- Presidente: Solo ancianos\n- Necesidades, Análisis: Solo ancianos o siervos ministeriales\n- Estudio Bíblico: Conductor (anciano/ministerial), Lector (cualquier varón)\n- Apertura, Tesoros y Cierre: Solo varones\n- Seamos Mejores Maestros: Preferencia hermanas (excepto Discursos)\n- Se evitarán repeticiones frecuentes')) {
+    return;
+  }
+  
+  autoAssignParticipants();
+});
+
+document.getElementById('clearAllBtn').addEventListener('click', () => {
+  if (!confirm('¿Limpiar todas las asignaciones?')) return;
+  
+  currentSchedule.forEach(part => {
+    part.participantIds = new Array(part.participantIds.length).fill('');
+  });
+  
+  renderSchedule({ parts: currentSchedule, semanas: [] });
+});
+
+// ============================================
+// MODAL DE SELECCIÓN DE PARTICIPANTE
+// ============================================
+
+let modalCurrentPartId = null;
+let modalCurrentIndex = null;
+let modalSelectedParticipant = null;
+let modalCurrentPart = null; // Para guardar la parte actual completa
+let modalCurrentMonthId = null; // Para guardar el mes de la parte
+let modalCurrentWeekDate = null; // Para guardar la fecha de la semana
+
+function openParticipantModal(partId, index, currentParticipantId) {
+  modalCurrentPartId = partId;
+  modalCurrentIndex = index;
+  modalSelectedParticipant = currentParticipantId ? participants.find(p => p.id === currentParticipantId) : null;
+  
+  // Obtener información de la parte
+  const part = currentSchedule.find(p => p.id === partId);
+  modalCurrentPart = part;
+  
+  if (part) {
+    const partTypeName = getTypeName(part.typeCode);
+    document.getElementById('modalPartTitle').textContent = partTypeName;
+    
+    // Guardar weekDate para el endpoint
+    modalCurrentWeekDate = part.weekDate;
+    
+    // Buscar el monthId correspondiente
+    const weekDate = new Date(part.weekDate);
+    // Usar jueves para determinar el mes (ISO-8601)
+    const thursday = new Date(weekDate);
+    thursday.setDate(weekDate.getDate() + 3);
+    modalCurrentMonthId = `${thursday.getFullYear()}-${String(thursday.getMonth()).padStart(2, '0')}`;
+    
+    // Mostrar sección de cumplimiento si hay participante asignado
+    const fulfillmentSection = document.getElementById('fulfillmentSection');
+    if (part.participantIds && part.participantIds[index]) {
+      fulfillmentSection.style.display = 'block';
+      document.getElementById('partNotFulfilled').checked = part.fulfilled === false;
+      document.getElementById('partNotes').value = part.notes || '';
+    } else {
+      fulfillmentSection.style.display = 'none';
+    }
+  }
+  
+  // Mostrar modal
+  document.getElementById('participantModal').classList.add('active');
+  
+  // Renderizar lista de participantes
+  renderModalParticipantsList();
+  
+  // Si hay un participante seleccionado, mostrar su historial
+  if (modalSelectedParticipant) {
+    loadParticipantHistory(modalSelectedParticipant.id);
+    document.getElementById('modalOkBtn').disabled = false;
+  } else {
+    document.getElementById('modalHistoryList').innerHTML = '<tr><td colspan="3" style="text-align: center; color: #999;">Seleccione un participante</td></tr>';
+    document.getElementById('modalNotes').textContent = '';
+    document.getElementById('modalOkBtn').disabled = true;
+  }
+}
+
+function closeParticipantModal() {
+  document.getElementById('participantModal').classList.remove('active');
+  modalCurrentPartId = null;
+  modalCurrentIndex = null;
+  modalSelectedParticipant = null;
+  modalCurrentPart = null;
+  modalCurrentMonthId = null;
+  modalCurrentWeekDate = null;
+  document.getElementById('modalSearch').value = '';
+  document.getElementById('fulfillmentSection').style.display = 'none';
+}
+
+function renderModalParticipantsList(searchQuery = '') {
+  const tbody = document.getElementById('modalParticipantsList');
+  tbody.innerHTML = '';
+  
+  // Obtener información de la parte actual
+  const part = currentSchedule.find(p => p.id === modalCurrentPartId);
+  const typeCode = part ? part.typeCode : null;
+  
+  // Filtrar participantes
+  let filtered = participants.filter(p => p.active !== false);
+  
+  // Tipos que requieren solo varones (Apertura, Tesoros, Vida Cristiana, Cierre)
+  const maleOnlyTypes = [
+    'PRESIDENTE', 'ORACION_INICIAL',
+    'DISCURSO_TESOROS_1', 'PERLAS', 'LECTURA',
+    'ANALISIS', 'NECESIDADES', 'ESPECIAL', 'ESTUDIO',
+    'ORACION_FINAL',
+    'DISCURSO_MM'
+  ];
+  
+  // Filtrar por género: solo varones para tipos específicos
+  if (typeCode && maleOnlyTypes.includes(typeCode)) {
+    filtered = filtered.filter(p => p.gender === 'M');
+  }
+  
+  // Filtrar por privilegios según el tipo de asignación
+  // ESTUDIO: solo el Conductor (índice 0) requiere privilegio, el Lector (índice 1) puede ser cualquier varón
+  if (typeCode === 'PRESIDENTE' || typeCode === 'NECESIDADES' || typeCode === 'ANALISIS') {
+    // Solo ancianos o siervos ministeriales
+    filtered = filtered.filter(p => p.privilege === 'Anciano' || p.privilege === 'Siervo Ministerial');
+  } else if (typeCode === 'ESTUDIO' && modalCurrentIndex === 0) {
+    // Solo el Conductor del Estudio requiere privilegio
+    filtered = filtered.filter(p => p.privilege === 'Anciano' || p.privilege === 'Siervo Ministerial');
+  }
+  // Para ESTUDIO con índice 1 (Lector), ya está filtrado solo por varones arriba
+  
+  if (searchQuery) {
+    filtered = filtered.filter(p => 
+      `${p.lastName}, ${p.firstName}`.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }
+  
+  // Verificar filtros
+  const showEveryone = document.getElementById('filterShowEveryone').checked;
+  const sortByRecent = document.getElementById('filterSortByRecent').checked;
+  
+  // Calcular última participación de cada participante
+  const participantStats = filtered.map(p => {
+    const participations = getParticipantHistory(p.id);
+    const lastParticipation = participations.length > 0 ? participations[0].weekDate : null;
+    return { participant: p, lastDate: lastParticipation, count: participations.length };
+  });
+  
+  // Ordenar
+  if (sortByRecent) {
+    participantStats.sort((a, b) => {
+      if (!a.lastDate && !b.lastDate) return 0;
+      if (!a.lastDate) return 1;
+      if (!b.lastDate) return -1;
+      return new Date(b.lastDate) - new Date(a.lastDate);
+    });
+  } else {
+    participantStats.sort((a, b) => 
+      `${a.participant.lastName}, ${a.participant.firstName}`.localeCompare(
+        `${b.participant.lastName}, ${b.participant.firstName}`, 'es'
+      )
+    );
+  }
+  
+  // Renderizar
+  participantStats.forEach(({ participant, lastDate }) => {
+    const tr = document.createElement('tr');
+    tr.dataset.participantId = participant.id;
+    
+    if (modalSelectedParticipant && modalSelectedParticipant.id === participant.id) {
+      tr.classList.add('selected');
+    }
+    
+    tr.addEventListener('click', () => {
+      // Deseleccionar anterior
+      tbody.querySelectorAll('tr').forEach(row => row.classList.remove('selected'));
+      
+      // Seleccionar nuevo
+      tr.classList.add('selected');
+      modalSelectedParticipant = participant;
+      
+      // Cargar historial
+      loadParticipantHistory(participant.id);
+      
+      // Habilitar botón OK
+      document.getElementById('modalOkBtn').disabled = false;
+    });
+    
+    // Columna: Nombre
+    const tdName = document.createElement('td');
+    tdName.textContent = `${participant.lastName}, ${participant.firstName}`;
+    tr.appendChild(tdName);
+    
+    // Columna: Icono de género
+    const tdGender = document.createElement('td');
+    const genderIcon = document.createElement('div');
+    genderIcon.className = `participant-gender ${participant.gender === 'M' ? 'male' : 'female'}`;
+    genderIcon.textContent = participant.gender;
+    tdGender.appendChild(genderIcon);
+    tr.appendChild(tdGender);
+    
+    // Columna: Última fecha
+    const tdRecent = document.createElement('td');
+    if (lastDate) {
+      const date = new Date(lastDate);
+      tdRecent.textContent = date.toLocaleDateString('es-ES', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    } else {
+      tdRecent.textContent = '-';
+    }
+    tr.appendChild(tdRecent);
+    
+    // Columna vacía (para iconos adicionales si se necesita)
+    const tdExtra = document.createElement('td');
+    tr.appendChild(tdExtra);
+    
+    tbody.appendChild(tr);
+  });
+}
+
+function getParticipantHistory(participantId) {
+  const history = [];
+  
+  // Buscar en todos los meses guardados
+  savedMonths.forEach(month => {
+    month.weeks.forEach(week => {
+      week.parts.forEach(part => {
+        if (part.participantIds.includes(participantId)) {
+          const participantIndex = part.participantIds.indexOf(participantId);
+          const otherParticipants = part.participantIds.filter((id, idx) => idx !== participantIndex && id);
+          
+          history.push({
+            weekDate: week.weekDate,
+            partType: getTypeName(part.typeCode),
+            assistant: otherParticipants.length > 0 ? getParticipantName(otherParticipants[0]) : '-',
+            fulfilled: part.fulfilled,
+            notes: part.notes
+          });
+        }
+      });
+    });
+  });
+  
+  // Ordenar por fecha descendente
+  history.sort((a, b) => new Date(b.weekDate) - new Date(a.weekDate));
+  
+  return history;
+}
+
+// Función para determinar el estado de una asignación
+function getAssignmentStatus(entry) {
+  const weekDate = new Date(entry.weekDate);
+  const today = new Date();
+  
+  // El sábado de la semana de la asignación (weekDate es lunes)
+  const saturday = new Date(weekDate);
+  saturday.setDate(weekDate.getDate() + 5);
+  saturday.setHours(23, 59, 59, 999);
+  
+  // Si la parte tiene fulfilled definido explícitamente
+  if (entry.fulfilled === false) {
+    return { text: 'No Cumplió', class: 'status-not-fulfilled', color: '#c0392b' };
+  }
+  if (entry.fulfilled === true) {
+    return { text: 'Cumplido', class: 'status-fulfilled', color: '#27ae60' };
+  }
+  
+  // Si no está definido, determinar por fecha
+  if (today > saturday) {
+    // Ya pasó el sábado, se considera cumplido por defecto
+    return { text: 'Cumplido', class: 'status-fulfilled', color: '#27ae60' };
+  } else {
+    // Aún no llega el sábado
+    return { text: 'Por Cumplir', class: 'status-pending', color: '#f39c12' };
+  }
+}
+
+function loadParticipantHistory(participantId) {
+  const history = getParticipantHistory(participantId);
+  const tbody = document.getElementById('modalHistoryList');
+  tbody.innerHTML = '';
+  
+  if (history.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">Sin historial</td></tr>';
+    return;
+  }
+  
+  history.forEach(entry => {
+    const tr = document.createElement('tr');
+    const status = getAssignmentStatus(entry);
+    
+    const tdDate = document.createElement('td');
+    const date = new Date(entry.weekDate);
+    tdDate.textContent = date.toLocaleDateString('es-ES', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    tr.appendChild(tdDate);
+    
+    const tdPartType = document.createElement('td');
+    tdPartType.textContent = entry.partType;
+    tr.appendChild(tdPartType);
+    
+    const tdAssistant = document.createElement('td');
+    tdAssistant.textContent = entry.assistant;
+    tr.appendChild(tdAssistant);
+    
+    const tdStatus = document.createElement('td');
+    tdStatus.innerHTML = `<span style="color: ${status.color}; font-weight: 500;">${status.text}</span>`;
+    tr.appendChild(tdStatus);
+    
+    // Resaltar si no cumplió
+    if (status.class === 'status-not-fulfilled') {
+      tr.style.backgroundColor = '#fdecea';
+    }
+    
+    tbody.appendChild(tr);
+  });
+  
+  // Actualizar notas (por ahora vacío)
+  document.getElementById('modalNotes').textContent = 'No hay notas para este participante.';
+}
+
+// Función auxiliar para actualizar savedMonths en memoria
+function updateSavedMonthsFulfillment(monthId, weekDate, partId, fulfilled, notes) {
+  const month = savedMonths.find(m => m.id === monthId);
+  if (month) {
+    const week = month.weeks.find(w => w.weekDate === weekDate);
+    if (week) {
+      const part = week.parts.find(p => p.id === partId);
+      if (part) {
+        part.fulfilled = fulfilled;
+        part.notes = notes;
+      }
+    }
+  }
+}
+
+// Función para guardar estado de cumplimiento
+async function saveFulfillmentStatus() {
+  if (!modalCurrentPartId || !modalCurrentMonthId || !modalCurrentWeekDate) {
+    alert('Error: No hay parte seleccionada');
+    return;
+  }
+  
+  const notFulfilled = document.getElementById('partNotFulfilled').checked;
+  const notes = document.getElementById('partNotes').value;
+  const fulfilled = !notFulfilled;
+  
+  try {
+    const res = await fetch(`/api/parts/${modalCurrentPartId}/fulfillment`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fulfilled: fulfilled,
+        notes: notes || undefined,
+        monthId: modalCurrentMonthId,
+        weekDate: modalCurrentWeekDate
+      })
+    });
+    
+    if (res.ok) {
+      // Actualizar la parte en currentSchedule
+      if (modalCurrentPart) {
+        modalCurrentPart.fulfilled = fulfilled;
+        modalCurrentPart.notes = notes || undefined;
+      }
+      
+      // Actualizar también en savedMonths para que el historial se muestre correctamente
+      updateSavedMonthsFulfillment(modalCurrentMonthId, modalCurrentWeekDate, modalCurrentPartId, fulfilled, notes || undefined);
+      
+      alert('Estado guardado correctamente');
+    } else {
+      const error = await res.json();
+      alert('Error guardando estado: ' + (error.error || 'Error desconocido'));
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error guardando estado');
+  }
+}
+
+// Función para verificar si un participante ya está asignado en la misma semana
+function isParticipantAssignedInSameWeek(participantId, weekDate, excludePartId = null) {
+  const partsInWeek = currentSchedule.filter(p => 
+    p.weekDate === weekDate && 
+    p.id !== excludePartId // Excluir la parte actual
+  );
+  
+  for (const part of partsInWeek) {
+    if (part.participantIds && part.participantIds.includes(participantId)) {
+      return {
+        assigned: true,
+        partType: getTypeName(part.typeCode)
+      };
+    }
+  }
+  return { assigned: false };
+}
+
+// Event listeners del modal
+document.getElementById('modalClose').addEventListener('click', closeParticipantModal);
+document.getElementById('modalCancelBtn').addEventListener('click', closeParticipantModal);
+document.getElementById('saveFulfillmentBtn').addEventListener('click', saveFulfillmentStatus);
+
+document.getElementById('modalOkBtn').addEventListener('click', async () => {
+  if (modalSelectedParticipant) {
+    // Verificar si el participante ya está asignado en la misma semana
+    const duplicateCheck = isParticipantAssignedInSameWeek(
+      modalSelectedParticipant.id, 
+      modalCurrentWeekDate, 
+      modalCurrentPartId
+    );
+    
+    if (duplicateCheck.assigned) {
+      const participantName = `${modalSelectedParticipant.firstName} ${modalSelectedParticipant.lastName}`;
+      const confirmDuplicate = confirm(
+        `⚠️ AVISO: ${participantName} ya está asignado/a en esta semana como "${duplicateCheck.partType}".\n\n¿Desea asignarlo/a de todos modos?`
+      );
+      
+      if (!confirmDuplicate) {
+        return; // Cancelar la asignación
+      }
+    }
+    
+    updateAssignment(modalCurrentPartId, modalCurrentIndex, modalSelectedParticipant.id);
+    
+    // Si hay sección de cumplimiento visible, guardar también el estado
+    const fulfillmentSection = document.getElementById('fulfillmentSection');
+    if (fulfillmentSection.style.display !== 'none' && modalCurrentPartId) {
+      const notFulfilled = document.getElementById('partNotFulfilled').checked;
+      const notes = document.getElementById('partNotes').value;
+      const fulfilled = !notFulfilled;
+      
+      try {
+        await fetch(`/api/parts/${modalCurrentPartId}/fulfillment`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fulfilled: fulfilled,
+            notes: notes || undefined,
+            monthId: modalCurrentMonthId,
+            weekDate: modalCurrentWeekDate
+          })
+        });
+        
+        // Actualizar en currentSchedule
+        if (modalCurrentPart) {
+          modalCurrentPart.fulfilled = fulfilled;
+          modalCurrentPart.notes = notes || undefined;
+        }
+        
+        // Actualizar en savedMonths para que el historial se muestre correctamente
+        updateSavedMonthsFulfillment(modalCurrentMonthId, modalCurrentWeekDate, modalCurrentPartId, fulfilled, notes || undefined);
+      } catch (error) {
+        console.error('Error guardando estado:', error);
+      }
+    }
+    
+    // Actualizar el botón de selección
+    const button = document.querySelector(`[data-part-id="${modalCurrentPartId}"][data-index="${modalCurrentIndex}"]`);
+    if (button) {
+      button.textContent = `${modalSelectedParticipant.lastName}, ${modalSelectedParticipant.firstName}`;
+      button.dataset.selectedId = modalSelectedParticipant.id;
+    }
+    
+    closeParticipantModal();
+  }
+});
+
+document.getElementById('modalClearBtn').addEventListener('click', () => {
+  updateAssignment(modalCurrentPartId, modalCurrentIndex, '');
+  
+  // Actualizar el botón de selección
+  const button = document.querySelector(`[data-part-id="${modalCurrentPartId}"][data-index="${modalCurrentIndex}"]`);
+  if (button) {
+    button.textContent = `Seleccionar participante ${modalCurrentIndex + 1}`;
+    button.dataset.selectedId = '';
+  }
+  
+  closeParticipantModal();
+});
+
+document.getElementById('modalSearch').addEventListener('input', (e) => {
+  renderModalParticipantsList(e.target.value);
+});
+
+document.getElementById('filterShowEveryone').addEventListener('change', () => {
+  renderModalParticipantsList(document.getElementById('modalSearch').value);
+});
+
+document.getElementById('filterSortByRecent').addEventListener('change', () => {
+  renderModalParticipantsList(document.getElementById('modalSearch').value);
+});
+
+// ============================================
+// GENERACIÓN DE PDF
+// ============================================
+
+document.getElementById('generatePdfBtn').addEventListener('click', openPdfModal);
+
+let selectedPdfData = null;
+
+function openPdfModal() {
+  // Cargar opciones bimestrales
+  const select = document.getElementById('pdfMonthSelect');
+  select.innerHTML = '<option value="">-- Seleccione Bimestre --</option>';
+  
+  // Agrupar meses por bimestre
+  const bimesters = [];
+  const monthsByYear = {};
+  
+  savedMonths.forEach(month => {
+    const year = month.year;
+    if (!monthsByYear[year]) monthsByYear[year] = [];
+    monthsByYear[year].push(month);
+  });
+  
+  // Crear opciones bimestrales: Enero-Febrero, Marzo-Abril, etc.
+  Object.keys(monthsByYear).sort().forEach(year => {
+    const months = monthsByYear[year].sort((a, b) => a.month - b.month);
+    const monthsEs = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 
+                      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    
+    // Agrupar de 2 en 2
+    for (let i = 0; i < 12; i += 2) {
+      const month1 = months.find(m => m.month === i);
+      const month2 = months.find(m => m.month === i + 1);
+      
+      if (month1 || month2) {
+        const option = document.createElement('option');
+        const ids = [month1?.id, month2?.id].filter(Boolean).join(',');
+        const label = `${monthsEs[i]}-${monthsEs[i + 1]} ${year}`;
+        option.value = ids;
+        option.textContent = label;
+        select.appendChild(option);
+      }
+    }
+  });
+  
+  document.getElementById('pdfModal').classList.add('active');
+  document.getElementById('pdfPreview').innerHTML = '<p style="text-align: center; color: #666; padding: 40px;">Seleccione un bimestre y haga clic en "Generar Previsualización"</p>';
+  document.getElementById('pdfDownloadBtn').disabled = true;
+  selectedPdfData = null;
+}
+
+function closePdfModal() {
+  document.getElementById('pdfModal').classList.remove('active');
+}
+
+document.getElementById('pdfModalClose').addEventListener('click', closePdfModal);
+document.getElementById('pdfModalCancelBtn').addEventListener('click', closePdfModal);
+
+// Habilitar botón de descarga cuando se selecciona un bimestre
+document.getElementById('pdfMonthSelect').addEventListener('change', async (e) => {
+  const monthIds = e.target.value;
+  const downloadBtn = document.getElementById('pdfDownloadBtn');
+  
+  if (monthIds) {
+    try {
+      const ids = monthIds.split(',');
+      const months = [];
+      
+      for (const id of ids) {
+        const res = await fetch(`/api/months/${id}`);
+        if (res.ok) {
+          const month = await res.json();
+          months.push(month);
+        }
+      }
+      
+      // Combinar semanas de ambos meses
+      selectedPdfData = {
+        months: months,
+        weeks: months.flatMap(m => m.weeks)
+      };
+      downloadBtn.disabled = false;
+    } catch (error) {
+      console.error('Error cargando meses:', error);
+      selectedPdfData = null;
+      downloadBtn.disabled = true;
+    }
+  } else {
+    selectedPdfData = null;
+    downloadBtn.disabled = true;
+  }
+});
+
+document.getElementById('pdfPreviewBtn').addEventListener('click', async () => {
+  const monthIds = document.getElementById('pdfMonthSelect').value;
+  if (!monthIds) {
+    alert('Por favor seleccione un bimestre');
+    return;
+  }
+  
+  if (selectedPdfData) {
+    generatePreview(selectedPdfData);
+  }
+});
+
+document.getElementById('pdfDownloadBtn').addEventListener('click', () => {
+  if (selectedPdfData) {
+    generatePDF(selectedPdfData);
+  }
+});
+
+function generatePreview(data) {
+  const preview = document.getElementById('pdfPreview');
+  const weeks = data.weeks || [];
+  
+  if (weeks.length === 0) {
+    preview.innerHTML = '<p style="text-align: center; color: #666; padding: 40px;">No hay semanas para mostrar</p>';
+    return;
+  }
+  
+  const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+  
+  // Calcular período bimestral
+  const firstWeekDate = new Date(weeks[0].weekDate);
+  const lastWeekDate = new Date(weeks[weeks.length - 1].weekDate);
+  const periodText = firstWeekDate.getMonth() === lastWeekDate.getMonth()
+    ? `${monthNames[firstWeekDate.getMonth()]} ${firstWeekDate.getFullYear()}`
+    : `${monthNames[firstWeekDate.getMonth()]} - ${monthNames[lastWeekDate.getMonth()]} ${lastWeekDate.getFullYear()}`;
+  
+  let html = '<div style="font-family: Times, serif; background: white; max-width: 700px; margin: 0 auto;">';
+  
+  // Encabezado principal (estilo PDF)
+  html += '<div style="background: #70AD47; padding: 10px; text-align: center; margin-bottom: 10px;">';
+  html += '<div style="font-size: 16px; font-weight: bold; color: black;">PROGRAMA DE LA REUNION VIDA Y MINISTERIO CRISTIANO</div>';
+  html += `<div style="font-size: 14px; color: black; margin-top: 3px;">${periodText}</div>`;
+  html += '</div>';
+  
+  // Semanas
+  weeks.forEach((semana, weekIndex) => {
+    const weekDate = new Date(semana.weekDate);
+    const endWeekDate = new Date(weekDate);
+    endWeekDate.setDate(weekDate.getDate() + 6);
+    
+    // Título de la semana
+    let weekTitle;
+    if (weekDate.getMonth() !== endWeekDate.getMonth()) {
+      weekTitle = `${weekDate.getDate().toString().padStart(2, '0')} DE ${monthNames[weekDate.getMonth()]} - ${endWeekDate.getDate().toString().padStart(2, '0')} DE ${monthNames[endWeekDate.getMonth()]} ${endWeekDate.getFullYear()}`;
+    } else {
+      weekTitle = `${weekDate.getDate().toString().padStart(2, '0')} - ${endWeekDate.getDate().toString().padStart(2, '0')} DE ${monthNames[weekDate.getMonth()]} ${weekDate.getFullYear()}`;
+    }
+    const temaText = semana.tema ? ` | ${semana.tema.toUpperCase()}` : '';
+    
+    html += `<div style="background: #4D7831; color: white; padding: 6px 10px; text-align: center; font-size: 13px; font-weight: bold; margin-top: ${weekIndex > 0 ? '15px' : '0'};">${weekTitle}${temaText}</div>`;
+    
+    const partes = semana.parts || [];
+    const cancionInicial = partes.find(p => p.typeCode === 'CANCION_INICIAL');
+    const oracionInicial = partes.find(p => p.typeCode === 'ORACION_INICIAL');
+    const presidente = partes.find(p => p.typeCode === 'PRESIDENTE');
+    
+    // Primera línea: Canción, Oración, Presidente
+    html += '<div style="display: flex; justify-content: space-between; font-size: 10px; padding: 4px 5px; border-bottom: 1px solid #ddd;">';
+    html += `<span><b>• Canción</b> ${cancionInicial?.metadata?.numero || ''}</span>`;
+    html += `<span><b><i>Oración:</i></b> ${(getParticipantName(oracionInicial?.participantIds?.[0]) || '').toUpperCase()}</span>`;
+    html += `<span><b>Presidente:</b> ${(getParticipantName(presidente?.participantIds?.[0]) || '').toUpperCase()}</span>`;
+    html += '</div>';
+    
+    // Segunda línea: Palabras de introducción
+    html += '<div style="display: flex; justify-content: space-between; font-size: 10px; padding: 4px 5px;">';
+    html += '<span>• Palabras de introducción (1 min.)</span>';
+    html += '<span style="font-weight: bold; font-size: 11px;">Auditorio Principal</span>';
+    html += '</div>';
+    
+    // TESOROS DE LA BIBLIA
+    const tesorosParts = partes.filter(p => ['DISCURSO_TESOROS_1', 'PERLAS', 'LECTURA'].includes(p.typeCode));
+    if (tesorosParts.length > 0) {
+      html += '<div style="background: #008080; color: white; padding: 5px 10px; text-align: center; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 10px;">';
+      html += '<img src="/png/perlas.png" style="width: 20px; height: 20px;" onerror="this.style.display=\'none\'">';
+      html += 'TESOROS DE LA BIBLIA</div>';
+      
+      tesorosParts.forEach((parte, idx) => {
+        const tituloCompleto = parte.metadata?.titulo_completo || parte.metadata?.name || getTypeName(parte.typeCode);
+        const duracion = parte.metadata?.duracion ? `(${parte.metadata.duracion} min.)` : '';
+        const participante = (getParticipantName(parte.participantIds?.[0]) || '').toUpperCase();
+        
+        let textoCompleto = `${tituloCompleto} ${duracion}`;
+        if (parte.typeCode === 'DISCURSO_TESOROS_1' && parte.metadata?.tiene_video) {
+          textoCompleto += ' Ponga el VIDEO';
+        }
+        if (parte.typeCode === 'LECTURA' && parte.metadata?.referencia) {
+          textoCompleto = `${tituloCompleto} ${parte.metadata.referencia}. ${duracion}`;
+        }
+        
+        html += '<div style="display: flex; justify-content: space-between; font-size: 10px; padding: 3px 5px; border-bottom: 1px solid #008080;">';
+        html += `<span><b>${idx + 1}.</b> ${textoCompleto}</span>`;
+        if (parte.typeCode === 'LECTURA') {
+          html += `<span><b>Estudiante:</b> ${participante}</span>`;
+        } else {
+          html += `<span>${participante}</span>`;
+        }
+        html += '</div>';
+      });
+    }
+    
+    // SEAMOS MEJORES MAESTROS
+    const ministeriosParts = partes.filter(p => ['EMP_CONV', 'REV', 'DISC', 'EXPLIQUE', 'DISCURSO_MM'].includes(p.typeCode));
+    if (ministeriosParts.length > 0) {
+      html += '<div style="background: #BF8F00; color: white; padding: 5px 10px; text-align: center; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 10px;">';
+      html += '<img src="/png/weat.png" style="width: 20px; height: 20px;" onerror="this.style.display=\'none\'">';
+      html += 'SEAMOS MEJORES MAESTROS</div>';
+      
+      ministeriosParts.forEach((parte, idx) => {
+        const tituloCompleto = parte.metadata?.titulo_completo || parte.metadata?.name || getTypeName(parte.typeCode);
+        const duracion = parte.metadata?.duracion ? `(${parte.metadata.duracion} min.)` : '';
+        const info = parte.metadata?.info_adicional || '';
+        
+        html += '<div style="font-size: 10px; padding: 3px 5px; border-bottom: 1px solid #BF8F00;">';
+        html += `<div><b>${tesorosParts.length + idx + 1}.</b> ${tituloCompleto} ${duracion}</div>`;
+        if (info) {
+          html += `<div style="font-size: 9px; color: #555; margin-left: 15px;">${info}</div>`;
+        }
+        
+        if (parte.typeCode === 'DISCURSO_MM') {
+          const estudiante = (getParticipantName(parte.participantIds?.[0]) || '').toUpperCase();
+          html += `<div style="display: flex; justify-content: flex-end; gap: 20px; padding-right: 10px;"><span><b>Estudiante:</b></span><span style="min-width: 150px; text-align: right;">${estudiante}</span></div>`;
+        } else {
+          const estudiante = (getParticipantName(parte.participantIds?.[0]) || '').toUpperCase();
+          const ayudante = (getParticipantName(parte.participantIds?.[1]) || '').toUpperCase();
+          html += `<div style="display: flex; justify-content: flex-end; gap: 20px; padding-right: 10px;"><span><b>Estudiante:</b></span><span style="min-width: 150px; text-align: right;">${estudiante}</span></div>`;
+          html += `<div style="display: flex; justify-content: flex-end; gap: 20px; padding-right: 10px;"><span><b>Ayudante:</b></span><span style="min-width: 150px; text-align: right;">${ayudante}</span></div>`;
+        }
+        html += '</div>';
+      });
+    }
+    
+    // NUESTRA VIDA CRISTIANA
+    const cancionIntermedia = partes.find(p => p.typeCode === 'CANCION_INTERMEDIA');
+    const vidaParts = partes.filter(p => ['NECESIDADES', 'ANALISIS', 'ESTUDIO', 'ESPECIAL'].includes(p.typeCode));
+    
+    if (vidaParts.length > 0 || cancionIntermedia) {
+      html += '<div style="background: #8B0000; color: white; padding: 5px 10px; text-align: center; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 10px;">';
+      html += '<img src="/png/sheep.png" style="width: 20px; height: 20px;" onerror="this.style.display=\'none\'">';
+      html += 'NUESTRA VIDA CRISTIANA</div>';
+      
+      if (cancionIntermedia) {
+        html += `<div style="font-size: 10px; padding: 3px 5px; border-bottom: 1px solid #8B0000;"><b>• Canción</b> ${cancionIntermedia.metadata?.numero || ''}</div>`;
+      }
+      
+      vidaParts.forEach((parte, idx) => {
+        const tituloCompleto = parte.metadata?.titulo_completo || parte.metadata?.name || getTypeName(parte.typeCode);
+        const duracion = parte.metadata?.duracion ? `(${parte.metadata.duracion} min.)` : '';
+        const info = parte.metadata?.info_adicional || '';
+        
+        html += '<div style="font-size: 10px; padding: 3px 5px; border-bottom: 1px solid #8B0000;">';
+        html += `<div><b>${tesorosParts.length + ministeriosParts.length + idx + 1}.</b> ${tituloCompleto} ${duracion}</div>`;
+        if (info) {
+          html += `<div style="font-size: 9px; color: #555; margin-left: 15px;">${info}</div>`;
+        }
+        
+        if (parte.typeCode === 'ESTUDIO') {
+          const conductor = (getParticipantName(parte.participantIds?.[0]) || '').toUpperCase();
+          const lector = (getParticipantName(parte.participantIds?.[1]) || '').toUpperCase();
+          html += `<div style="display: flex; justify-content: flex-end; gap: 20px; padding-right: 10px;"><span><b>Conductor:</b></span><span style="min-width: 150px; text-align: right;">${conductor}</span></div>`;
+          html += `<div style="display: flex; justify-content: flex-end; gap: 20px; padding-right: 10px;"><span><b>Lector:</b></span><span style="min-width: 150px; text-align: right;">${lector}</span></div>`;
+        } else {
+          const participante = (getParticipantName(parte.participantIds?.[0]) || '').toUpperCase();
+          html += `<div style="text-align: right; padding-right: 10px;">${participante}</div>`;
+        }
+        html += '</div>';
+      });
+      
+      html += '<div style="font-size: 10px; padding: 3px 5px; border-bottom: 1px solid #8B0000;">• Palabras de conclusión (3 mins.)</div>';
+    }
+    
+    // Canción final y oración
+    const cancionFinal = partes.find(p => p.typeCode === 'CANCION_FINAL');
+    const oracionFinal = partes.find(p => p.typeCode === 'ORACION_FINAL');
+    
+    html += '<div style="display: flex; justify-content: space-between; font-size: 10px; padding: 4px 5px;">';
+    html += `<span><b>• Canción</b> ${cancionFinal?.metadata?.numero || ''}</span>`;
+    html += `<span><b><i>Oración:</i></b> ${(getParticipantName(oracionFinal?.participantIds?.[0]) || '').toUpperCase()}</span>`;
+    html += '</div>';
+  });
+  
+  html += '</div>';
+  preview.innerHTML = html;
+}
+
+// Función auxiliar para cargar imagen como Data URL
+async function loadImageAsDataURL(imagePath) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = function() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (e) {
+        resolve(null); // Si falla, devolver null en lugar de rechazar
+      }
+    };
+    img.onerror = () => resolve(null); // Si no carga, devolver null
+    img.src = imagePath;
+  });
+}
+
+async function generatePDF(data) {
+  const weeks = data.weeks || [];
+  
+  if (!weeks || weeks.length === 0) {
+    alert('No hay datos para generar PDF');
+    return;
+  }
+
+  try {
+    // Cargar imágenes antes de generar el PDF
+    const images = {
+      perlas: await loadImageAsDataURL('/png/perlas.png'),
+      wheat: await loadImageAsDataURL('/png/weat.png'),
+      sheep: await loadImageAsDataURL('/png/sheep.png')
+    };
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+
+    // Configurar fuente
+    doc.setFont('helvetica');
+    
+    const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+  
+    // Determinar período del bimestre
+    const months = data.months || [data];
+    const firstMonth = months[0];
+    const lastMonth = months[months.length - 1];
+    
+    // Procesar semanas en pares (2 por página)
+    for (let i = 0; i < weeks.length; i += 2) {
+      if (i > 0) {
+        doc.addPage();
+      }
+      
+      let yPosition = 4;
+      
+      // ENCABEZADO PRINCIPAL (en todas las páginas)
+      doc.setFillColor(112, 173, 71); // Verde según imagen
+      doc.rect(5, yPosition, 200, 13, 'F');
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(16);
+      doc.setFont('Times', 'bold');
+      doc.text('PROGRAMA DE LA REUNION VIDA Y MINISTERIO CRISTIANO', 105, yPosition + 5.5, { align: 'center' });
+      
+      // Calcular el período bimestral
+      const firstWeekDate = new Date(weeks[1].weekDate);
+      const lastWeekDate = new Date(weeks[weeks.length - 1].weekDate);
+      const periodText = firstWeekDate.getMonth() === lastWeekDate.getMonth()
+        ? `${monthNames[firstWeekDate.getMonth()]} ${firstWeekDate.getFullYear()}`
+        : `${monthNames[firstWeekDate.getMonth()]} - ${monthNames[lastWeekDate.getMonth()]} ${lastWeekDate.getFullYear()}`;
+      
+      doc.text(periodText, 105, yPosition + 12, { align: 'center' });
+      yPosition += 15;
+      
+      // Primera semana
+      yPosition = renderWeekToPDF(doc, weeks[i], yPosition, monthNames, images);
+      
+      // Segunda semana (si existe)
+      if (i + 1 < weeks.length) {
+        yPosition += 3; // Espacio entre semanas
+        renderWeekToPDF(doc, weeks[i + 1], yPosition, monthNames, images);
+      }
+    }
+
+    // Guardar PDF
+    const firstWeekDate = new Date(weeks[0].weekDate);
+    const lastWeekDate = new Date(weeks[weeks.length - 1].weekDate);
+    const fileMonth = firstWeekDate.getMonth() === lastWeekDate.getMonth()
+      ? monthNames[firstWeekDate.getMonth()]
+      : `${monthNames[firstWeekDate.getMonth()]}-${monthNames[lastWeekDate.getMonth()]}`;
+    const fileName = `Programa_VMC_${fileMonth}_${firstWeekDate.getFullYear()}.pdf`;
+    doc.save(fileName);
+    
+    alert('PDF generado exitosamente');
+    closePdfModal();
+    
+  } catch (error) {
+    console.error('Error generando PDF:', error);
+    alert('Error al generar el PDF: ' + error.message);
+  }
+}
+
+function renderWeekToPDF(doc, semana, startY, monthNames, images) {
+  let yPosition = startY;
+  const partes = semana.parts || [];
+  const specialConfig = semana.specialWeek || { type: 'normal' };
+  
+  // DEBUG: Ver si la lectura llega
+  console.log('Semana:', semana.weekDate, 'Lectura:', semana.lectura);
+  
+  // ENCABEZADO DE SEMANA
+  const weekDate = new Date(semana.weekDate);
+  weekDate.setDate(weekDate.getDate() + 1);
+  const endWeekDate = new Date(weekDate);
+  endWeekDate.setDate(weekDate.getDate() + 6);
+  
+  // Título de la semana con tema en la misma línea
+  let weekTitle;
+  if (weekDate.getMonth() !== endWeekDate.getMonth()) {
+    // Semana cruza entre meses
+    weekTitle = `${weekDate.getDate().toString().padStart(2, '0')} DE ${monthNames[weekDate.getMonth()]} - ${endWeekDate.getDate().toString().padStart(2, '0')} DE ${monthNames[endWeekDate.getMonth()]} ${endWeekDate.getFullYear()}`;
+  } else {
+    weekTitle = `${weekDate.getDate().toString().padStart(2, '0')} - ${endWeekDate.getDate().toString().padStart(2, '0')} DE ${monthNames[weekDate.getMonth()]} ${weekDate.getFullYear()}`;
+  }
+  const lecturaText = semana.lectura ? ` | ${semana.lectura.toUpperCase()}` : '';
+  
+  doc.setFillColor(77, 120, 49);
+  doc.rect(5, yPosition, 200, 7, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14);
+  doc.setFont('Times', 'bold');
+  doc.text(weekTitle + lecturaText, 105, yPosition + 5, { align: 'center' });
+  yPosition += 10.5;
+  
+  // Determinar si es semana especial (para mostrar texto en lugar de participantes)
+  const isSpecialWeek = specialConfig.type && specialConfig.type !== 'normal' && specialConfig.type !== 'visita_superintendente';
+  
+  // Contador global de partes numeradas
+  let partNumber = 0;
+  
+  // Obtener componentes iniciales
+  const cancionInicial = partes.find(p => p.typeCode === 'CANCION_INICIAL');
+  const oracionInicial = partes.find(p => p.typeCode === 'ORACION_INICIAL');
+  const presidente = partes.find(p => p.typeCode === 'PRESIDENTE');
+  
+  doc.setTextColor(0, 0, 0);
+  
+  doc.setFontSize(10);
+  // Primera línea: Canción, Oración, Presidente
+  doc.setFont('Times', 'bold');
+  doc.text(`• Canción`, 7, yPosition);
+  const numeroCancion = cancionInicial?.metadata?.numero || '';
+  doc.text(numeroCancion, 23, yPosition);
+  
+  doc.setFont("Times", "bolditalic");
+  doc.text(`Oración:`, 72, yPosition);
+  doc.setFont('Times', 'normal');
+  const oracionNombre = oracionInicial?.participantIds?.[0] ? getParticipantName(oracionInicial.participantIds[0]).toUpperCase() : '';
+  doc.text(oracionNombre || '', 87, yPosition);
+  
+  doc.setFontSize(9);
+  doc.setFont('Times', 'bold');
+  doc.text(`Presidente:`, 150, yPosition);
+  doc.setFont('Times', 'bold');
+  const presidenteNombre = presidente?.participantIds?.[0] ? getParticipantName(presidente.participantIds[0]).toUpperCase() : '';
+  doc.text(presidenteNombre || '', 185, yPosition, { align: 'center' });
+  yPosition += 6;
+  doc.setFontSize(10);
+  
+  // Segunda línea: Palabras de introducción y Auditorio Principal
+  doc.setFont('Times', 'normal');
+  doc.text('• Palabras de introducción (1 min.)', 7, yPosition);
+  doc.setFont('Times', 'bold');
+  doc.setFontSize(12);
+  doc.text('Auditorio Principal', 200, yPosition, { align: 'right' });
+  doc.setFontSize(11);
+  doc.setFont('Times', 'normal');
+  yPosition += 1.5;
+
+    // TESOROS DE LA BIBLIA
+    const tesorosParts = partes.filter(p => 
+      ['DISCURSO_TESOROS_1', 'PERLAS', 'LECTURA'].includes(p.typeCode)
+    );
+    
+  // TESOROS DE LA BIBLIA
+  if (tesorosParts.length > 0) {
+    doc.setFillColor(0, 128, 128); // Turquesa oscuro como imagen
+    doc.rect(5, yPosition, 200, 9, 'F');
+    
+    // Agregar ícono de diamante (perlas)
+    if (images && images.perlas) {
+      doc.addImage(images.perlas, 'PNG', 5, yPosition, 9, 9);
+    }
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(14);
+    doc.setFont('Times', 'bold');
+    doc.text('TESOROS DE LA BIBLIA', 105, yPosition + 6.3, { align: 'center' });
+    yPosition += 9;
+    
+    // Guardar posición inicial para texto especial
+    const tesorosStartY = yPosition;
+
+    tesorosParts.forEach((parte, idx) => {
+      doc.setTextColor(0, 0, 0);
+      
+      partNumber++;
+      const numero = `${partNumber}.`;
+      const tituloCompleto = parte.metadata?.titulo_completo || parte.metadata?.name || getTypeName(parte.typeCode);
+      const duracion = parte.metadata?.duracion ? `(${parte.metadata.duracion} min.)` : '';
+      const participante = getParticipantName(parte.participantIds?.[0]) || '';
+      
+      // Línea divisoria superior
+      doc.setDrawColor(0, 128, 128);
+      doc.setLineWidth(0.35);
+      if(!isSpecialWeek){
+        doc.line(5, yPosition, 205, yPosition);
+      }else{
+        doc.line(5, yPosition, 160, yPosition);
+      }
+      
+      yPosition += 4;
+      
+      // Primera línea: Número, título y duración
+      doc.setFontSize(10);
+      doc.setFont('Times', 'bold');
+      doc.text(numero, 6, yPosition);
+      doc.setFont('Times', 'normal');
+      
+      // Construir el texto completo según el tipo
+      let textoCompleto = `${tituloCompleto} ${duracion}`;
+      
+      // Para discurso de Tesoros: agregar VIDEO si existe
+      if (parte.typeCode === 'DISCURSO_TESOROS_1' && parte.metadata?.tiene_video) {
+        textoCompleto += ' Ponga el VIDEO';
+        if (parte.metadata?.info_adicional) {
+          textoCompleto += ` ${parte.metadata.info_adicional}`;
+        }
+      }
+      
+      // Para Perlas: solo título y duración (ya incluidos arriba)
+      
+      // Para Lectura: agregar referencia bíblica
+      if (parte.typeCode === 'LECTURA' && parte.metadata?.referencia) {
+        textoCompleto = `${tituloCompleto} ${parte.metadata.referencia}. ${duracion}`;
+      }
+      
+      doc.text(textoCompleto, 10, yPosition);
+      
+      // Participante al lado derecho (solo si NO es semana especial)
+      if (!isSpecialWeek) {
+        doc.setFontSize(10);
+        doc.setFont('Times', 'normal');
+        if (parte.typeCode === 'LECTURA' && parte.participantIds?.[0]) {
+          doc.setFont('Times', 'bold');
+          doc.text(`Estudiante:`, 145, yPosition);
+          doc.setFont('Times', 'normal');
+        }
+        doc.setFontSize(9);
+        doc.text(participante.toUpperCase(), 185, yPosition, { align: 'center' });
+      }
+      yPosition += 2;
+      
+    });
+    
+    // Dibujar texto especial en el área de participantes (si es semana especial)
+    if (isSpecialWeek) {
+      const year = weekDate.getFullYear();
+      const specialTexts = {
+        'asamblea_regional': ['ASAMBLEA', 'REGIONAL  ' + year],
+        'asamblea_circuito': ['ASAMBLEA', 'DE CIRCUITO'],
+        'conmemoracion': ['CONMEMORACIÓN', year.toString()],
+        'visita_superintendente': ['VISITA DEL', 'SUPERINTENDENTE']
+      };
+      const textLines = specialTexts[specialConfig.type] || [];
+      if (textLines.length > 0) {
+        doc.setFontSize(12);
+        doc.setFont('Times', 'bold');
+        doc.setTextColor(139, 0, 0); // Rojo oscuro
+        const centerY = tesorosStartY + ((yPosition - tesorosStartY) / 2);
+        textLines.forEach((line, i) => {
+          doc.text(line, 185, centerY - 2 + (i * 5), { align: 'center' });
+        });
+        doc.setTextColor(0, 0, 0);
+      }
+    }
+    
+    yPosition += 1;
+  }
+
+  // SEAMOS MEJORES MAESTROS
+  const ministeriosParts = partes.filter(p => 
+    ['EMP_CONV', 'REV', 'DISC', 'EXPLIQUE', 'DISCURSO_MM'].includes(p.typeCode)
+  );
+  
+  if (ministeriosParts.length > 0) {
+    doc.setFillColor(191, 143, 0); // Dorado/mostaza
+    doc.rect(5, yPosition, 200, 9, 'F');
+    
+    // Agregar ícono de trigo (wheat)
+    if (images && images.wheat) {
+      doc.addImage(images.wheat, 'PNG', 5, yPosition, 9, 9);
+    }
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(14);
+    doc.setFont('Times', 'bold');
+    doc.text('SEAMOS MEJORES MAESTROS', 105, yPosition + 6.3, { align: 'center' });
+    yPosition += 9;
+    
+    // Guardar posición inicial para texto especial
+    const ministeriosStartY = yPosition;
+
+    ministeriosParts.forEach((parte, idx) => {
+      doc.setTextColor(0, 0, 0);
+      
+      partNumber++;
+      const numero = `${partNumber}.`;
+      const tituloCompleto = parte.metadata?.titulo_completo || parte.metadata?.name || getTypeName(parte.typeCode);
+      const duracion = parte.metadata?.duracion ? `(${parte.metadata.duracion} min.)` : '';
+      
+      // Línea divisoria superior
+      doc.setDrawColor(191, 143, 0);
+      doc.setLineWidth(0.4);
+      if(!isSpecialWeek){
+        doc.line(5, yPosition, 205, yPosition);
+      }else{
+        doc.line(5, yPosition, 160, yPosition);
+      }
+      yPosition += 4;
+      
+      // Construir texto completo con toda la información adicional
+      let textoCompleto = `${tituloCompleto} ${duracion}`;
+      
+      // Agregar información adicional si existe
+      if (parte.metadata?.info_adicional) {
+        textoCompleto += ` ${parte.metadata.info_adicional}`;
+      }
+      
+      // Agregar VIDEO si existe
+      if (parte.metadata?.tiene_video) {
+        textoCompleto += ' Ponga el VIDEO';
+      }
+      
+      // Agregar referencia bíblica si existe
+      if (parte.metadata?.referencia) {
+        textoCompleto += ` ${parte.metadata.referencia}`;
+      }
+      
+      // Línea principal con número y título completo
+      doc.setFontSize(10);
+
+      // Calcular si el texto necesita más de 3 líneas con maxWidth 119
+      const maxWidth = 119;
+      const textLines = doc.splitTextToSize(textoCompleto, maxWidth);
+
+      doc.setFont('Times', 'bold');
+      if (textLines.length == 1) {
+        doc.text(numero, 6, yPosition + 2.5);
+      } else {
+        doc.text(numero, 6, yPosition);
+      }
+      doc.setFont('Times', 'normal');
+      
+      // Si el texto ocupa más de 3 líneas, reducir el tamaño de fuente
+      if(textLines.length > 2) {
+        doc.setFontSize(7.5);
+      }
+      
+      if (textLines.length == 1) {
+        doc.text(textoCompleto, 10, yPosition + 2.5, { maxWidth: maxWidth });
+      } else {
+        doc.text(textoCompleto, 10, yPosition, { maxWidth: maxWidth });
+      }
+      
+      // Mostrar participantes solo si NO es semana especial
+      if (isSpecialWeek) {
+        yPosition += 6;
+      } else if (parte.typeCode !== 'DISCURSO_MM') {
+        const estudiante = getParticipantName(parte.participantIds?.[0]) || '';
+        const ayudante = parte.participantIds?.[1] ? getParticipantName(parte.participantIds[1]) : '';
+        
+        doc.setFontSize(10);
+        // Línea Estudiante
+        doc.setFont('Times', 'bold');
+        doc.text(`Estudiante:`, 145, yPosition);
+        doc.setFont('Times', 'bold');
+        doc.setFontSize(9);
+        doc.text(estudiante.toUpperCase(), 185, yPosition, { align: 'center' });
+        yPosition += 5;
+        doc.setFontSize(10);
+        // Línea Ayudante
+        doc.setFont('Times', 'bold');
+        doc.text(`Ayudante:`, 146.5, yPosition);
+        doc.setFont('Times', 'normal');
+        doc.setFontSize(9);
+        doc.text(ayudante.toUpperCase(), 185, yPosition, { align: 'center' });
+        yPosition += 1;
+      } else {
+        // Para DISCURSO_MM
+        doc.setFontSize(10);
+        // Línea Estudiante
+        doc.setFont('Times', 'bold');
+        doc.text(`Estudiante:`, 145, yPosition);
+        const participante = getParticipantName(parte.participantIds?.[0]) || '';
+        doc.setFontSize(9);
+        doc.setFont('Times', 'normal');
+        doc.text(participante.toUpperCase(), 185, yPosition, { align: 'center' });
+        yPosition += 6;
+      }
+    });
+    
+    // Dibujar texto especial en el área de participantes (si es semana especial)
+    if (isSpecialWeek) {
+      const year = weekDate.getFullYear();
+      const specialTexts = {
+        'asamblea_regional': ['ASAMBLEA', 'REGIONAL', year.toString(), 'ASAMBLEA', 'REGIONAL', year.toString()],
+        'asamblea_circuito': ['ASAMBLEA', 'DE CIRCUITO', '', 'ASAMBLEA', 'DE CIRCUITO', ''],
+        'conmemoracion': ['CONMEMORACIÓN', year.toString()],
+        'visita_superintendente': ['VISITA DEL', 'SUPERINTENDENTE']
+      };
+      const textLines = specialTexts[specialConfig.type] || [];
+      if (textLines.length > 0) {
+        doc.setFontSize(11);
+        doc.setFont('Times', 'bold');
+        doc.setTextColor(139, 0, 0); // Rojo oscuro
+        const totalHeight = textLines.length * 5;
+        const startTextY = ministeriosStartY + ((yPosition - ministeriosStartY - totalHeight) / 2) + 5;
+        textLines.forEach((line, i) => {
+          doc.text(line, 185, startTextY + (i * 5), { align: 'center' });
+        });
+        doc.setTextColor(0, 0, 0);
+      }
+    }
+    
+    yPosition += 1;
+  }
+
+  // NUESTRA VIDA CRISTIANA
+  const vidaParts = partes.filter(p => 
+    ['NECESIDADES', 'ANALISIS', 'ESTUDIO', 'ESPECIAL'].includes(p.typeCode)
+  );
+  
+  if (vidaParts.length > 0) {
+    doc.setFillColor(139, 0, 0); // Rojo oscuro
+    doc.rect(5, yPosition, 200, 9, 'F');
+    
+    // Agregar ícono de oveja (sheep)
+    if (images && images.sheep) {
+      doc.addImage(images.sheep, 'PNG', 5, yPosition, 9, 9);
+    }
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(14);
+    doc.setFont('Times', 'bold');
+    doc.text('NUESTRA VIDA CRISTIANA', 105, yPosition + 6.3, { align: 'center' });
+    yPosition += 9;
+    
+    // Guardar posición inicial para texto especial
+    const vidaStartY = yPosition;
+
+    // Canción intermedia (siempre se muestra)
+    const cancionIntermedia = partes.find(p => p.typeCode === 'CANCION_INTERMEDIA');
+    
+    // Línea divisoria antes de la canción
+    doc.setDrawColor(139, 0, 0);
+    doc.setLineWidth(0.4);
+    if(!isSpecialWeek){
+        doc.line(5, yPosition, 205, yPosition);
+      }else{
+        doc.line(5, yPosition, 160, yPosition);
+      }
+    yPosition += 4;
+    
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont('Times', 'bold');
+    if (cancionIntermedia && cancionIntermedia.metadata?.numero) {
+      doc.text(`• Canción ${cancionIntermedia.metadata.numero}`, 5, yPosition);
+    } else {
+      doc.text(`• Canción`, 5, yPosition);
+    }
+    yPosition += 2;
+
+    vidaParts.forEach((parte, idx) => {
+      doc.setTextColor(0, 0, 0);
+      
+      // Si es visita de superintendente y es el ESTUDIO, renderizar el discurso especial
+      const isVisitaSuperintendente = specialConfig.type === 'visita_superintendente';
+      
+      if (isVisitaSuperintendente && parte.typeCode === 'ESTUDIO') {
+        // Línea divisoria
+        doc.setDrawColor(139, 0, 0);
+        doc.setLineWidth(0.3);
+        doc.line(5, yPosition, 205, yPosition);
+        yPosition += 5;
+        
+        // Texto en rojo (sin fondo)
+        doc.setTextColor(139, 0, 0);
+        doc.setFontSize(10);
+        doc.setFont('Times', 'bold');
+        doc.text('SEMANA DE LA VISITA DEL SUPERINTENDENTE DE CIRCUITO', 105, yPosition, { align: 'center' });
+        yPosition += 2;
+        
+        // Línea divisoria
+        doc.setDrawColor(139, 0, 0);
+        doc.setLineWidth(0.3);
+        if(!isSpecialWeek){
+        doc.line(5, yPosition, 205, yPosition);
+      }else{
+        doc.line(5, yPosition, 160, yPosition);
+      }
+        yPosition += 4;
+        
+        // Texto del discurso
+        doc.setTextColor(0, 0, 0);
+        doc.setFontSize(10);
+        doc.setFont('Times', 'bold');
+        doc.text('Visita del Superintendente de Circuito. Discurso de servicio:', 7, yPosition);
+        yPosition += 3;
+        
+        // Título del discurso
+        doc.setFont('Times', 'italic');
+        const discourseTitle = specialConfig.discourseTitle || '(Sin título)';
+        doc.text(`"${discourseTitle}"`, 10, yPosition);
+        
+        // Nombre del superintendente
+        doc.setFont('Times', 'normal');
+        doc.setFontSize(9);
+        const superintendentName = specialConfig.superintendentName || '';
+        doc.text(superintendentName.toUpperCase(), 185, yPosition - 2, { align: 'center' });
+        
+        yPosition += 1;
+        return; // Saltar al siguiente
+      }
+      
+      partNumber++;
+      const numero = `${partNumber}.`;
+      const tituloCompleto = parte.metadata?.titulo_completo || parte.metadata?.name || getTypeName(parte.typeCode);
+      const duracion = parte.metadata?.duracion ? `(${parte.metadata.duracion} min.)` : '';
+      
+      // Construir texto completo
+      let textoCompleto = `${tituloCompleto} ${duracion}`;
+      
+      // Para "Análisis con el auditorio", no agregar información adicional
+      const esAnalisis = parte.typeCode === 'ANALISIS' || tituloCompleto.toLowerCase().includes('análisis con el auditorio');
+      
+      if (!esAnalisis) {
+        // Para otras participaciones (no análisis), agregar toda la información adicional
+        if (parte.metadata?.info_adicional) {
+          textoCompleto += ` ${parte.metadata.info_adicional}`;
+        }
+        
+        // Agregar referencia bíblica si existe
+        if (parte.metadata?.referencia) {
+          textoCompleto += ` ${parte.metadata.referencia}`;
+        }
+      }
+      
+      // Línea divisoria
+      doc.setDrawColor(139, 0, 0);
+      doc.setLineWidth(0.3);
+      if(!isSpecialWeek){
+        doc.line(5, yPosition, 205, yPosition);
+      }else{
+        doc.line(5, yPosition, 160, yPosition);
+      }
+      yPosition += 4;
+      
+      // Línea principal con número y título
+      doc.setFontSize(10);
+      doc.setFont('Times', 'bold');
+
+      // Calcular si el texto necesita más de 1 línea
+      const maxWidth = 125;
+      
+      const textLines = doc.splitTextToSize(textoCompleto, maxWidth);
+      
+      
+      if (parte.typeCode !== 'ESTUDIO') {
+        doc.text(numero, 5, yPosition);
+        const { fontSize, lines } = adjustFontSizeToFit(doc, textoCompleto, maxWidth, 1, 10, 6.5);
+        doc.setFontSize(fontSize);
+      } else if (textLines.length == 1) {
+        yPosition += 2.5;
+        doc.text(numero, 5, yPosition);
+      } else {
+        doc.text(numero, 5, yPosition);
+      }
+
+      doc.setFont('Times', 'normal');
+      
+      doc.text(textoCompleto, 10, yPosition, { maxWidth: maxWidth });
+      
+      // Mostrar participantes solo si NO es semana especial
+      if (isSpecialWeek) {
+        yPosition += 1;
+      } else if (parte.typeCode === 'ESTUDIO') {
+        doc.setFontSize(10);
+        
+        const conductor = getParticipantName(parte.participantIds?.[0]) || '';
+        const lector = parte.participantIds?.[1] ? getParticipantName(parte.participantIds[1]) : '';
+        
+        if(textLines.length == 1){
+          yPosition -= 2;
+        }
+        // Línea Conductor
+        doc.setFont('Times', 'bold');
+        doc.text(`Conductor:`, 145, yPosition);
+        doc.setFont('Times', 'normal');
+        doc.setFontSize(9);
+        doc.text(conductor.toUpperCase(), 185, yPosition, { align: 'center' });
+        yPosition += 5;
+        
+        // Línea Lector
+        doc.setFont('Times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`Lector:`, 151, yPosition);
+        doc.setFont('Times', 'normal');
+        doc.setFontSize(9);
+        doc.text(lector.toUpperCase(), 185, yPosition, { align: 'center' });
+      } else {
+        const participante = getParticipantName(parte.participantIds?.[0]) || '';
+        doc.setFont('Times', 'normal');
+        doc.setFontSize(9);
+        doc.text(participante.toUpperCase(), 185, yPosition, { align: 'center' });
+        yPosition += 1;
+      }
+    });
+    
+    // Dibujar texto especial en el área de participantes (si es semana especial)
+    if (isSpecialWeek) {
+      const year = weekDate.getFullYear();
+      const specialTexts = {
+        'asamblea_regional': ['ASAMBLEA', 'REGIONAL ' + year],
+        'asamblea_circuito': ['ASAMBLEA', 'DE CIRCUITO'],
+        'conmemoracion': ['CONMEMORACIÓN', year.toString()],
+        'visita_superintendente': []
+      };
+      const textLines = specialTexts[specialConfig.type] || [];
+      if (textLines.length > 0) {
+        doc.setFontSize(12);
+        doc.setFont('Times', 'bold');
+        doc.setTextColor(139, 0, 0); // Rojo oscuro
+        const centerY = vidaStartY + ((yPosition - vidaStartY) / 2) + 5;
+        textLines.forEach((line, i) => {
+          doc.text(line, 185, centerY + (i * 5), { align: 'center' });
+        });
+        doc.setTextColor(0, 0, 0);
+      }
+    }
+    
+    // Línea divisoria antes de palabras de conclusión
+    yPosition += 2;
+    doc.setDrawColor(139, 0, 0);
+    doc.setLineWidth(0.4);
+    if(!isSpecialWeek){
+        doc.line(5, yPosition, 205, yPosition);
+      }else{
+        doc.line(5, yPosition, 160, yPosition);
+      }
+    yPosition += 4;
+    
+    doc.setFontSize(10);
+    doc.setFont('Times', 'normal');
+    doc.text('• Palabras de conclusión (3 mins.)', 7, yPosition);
+    yPosition += 2;
+
+  }
+  yPosition += 3;
+  // Canción final y oración (en la misma línea)
+  const cancionFinal = partes.find(p => p.typeCode === 'CANCION_FINAL');
+  const oracionFinal = partes.find(p => p.typeCode === 'ORACION_FINAL');
+  
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(11);
+  
+  // Canción final (lado izquierdo)
+  doc.setFont('Times', 'bold');
+  if (cancionFinal && cancionFinal.metadata?.numero) {
+    doc.text(`• Canción ${cancionFinal.metadata.numero}`, 7, yPosition);
+  } else {
+    doc.text(`• Canción`, 7, yPosition);
+  }
+  
+  // Oración final (lado derecho, mismo Y)
+  doc.setFont('Times', 'bold');
+  doc.setFontSize(10);
+  doc.text(`Oración:`, 149, yPosition);
+  
+  // Si es visita del superintendente, usar su nombre para la oración
+  const isVisitaSuperintendente = specialConfig.type === 'visita_superintendente';
+  
+  if (isVisitaSuperintendente && specialConfig.superintendentName) {
+    doc.setFontSize(9);
+    doc.setFont('Times', 'normal');
+    doc.text(specialConfig.superintendentName.toUpperCase(), 185, yPosition, { align: 'center' });
+  } else if (oracionFinal && oracionFinal.participantIds && oracionFinal.participantIds[0]) {
+    doc.setFontSize(9);
+    doc.setFont('Times', 'normal');
+    const oracionParticipante = getParticipantName(oracionFinal.participantIds[0]);
+    doc.text(oracionParticipante.toUpperCase(), 185, yPosition, { align: 'center' });
+  } else {
+    doc.setFont('Times', 'bold');
+    doc.text('', 185, yPosition, { align: 'center' });
+  }
+  
+  yPosition += 2;
+  
+  return yPosition;
+}
+
+// ============================================
+// GENERACIÓN DE PDF S-89 (ASIGNACIONES)
+// ============================================
+
+// Tipos de partes que van al S-89 (Lectura y Seamos Mejores Maestros)
+const S89_PART_TYPES = ['LECTURA', 'EMP_CONV', 'REV', 'DISC', 'EXPLIQUE', 'DISCURSO_MM'];
+
+// Mapeo de nombres de campos del formulario S-89
+const S89_FIELD_NAMES = {
+  // Hoja 1 (campos 1-7)
+  1: { nombre: '900_1_Text_SanSerif', ayudante: '900_2_Text_SanSerif', fecha: '900_3_Text_SanSerif', intervencion: '900_4_Text_SanSerif', checkPrincipal: '900_5_CheckBox', checkAux1: '900_6_CheckBox', checkAux2: '900_7_CheckBox' },
+  // Hoja 2 (campos 8-14)
+  2: { nombre: '900_8_Text_SanSerif', ayudante: '900_9_Text_SanSerif', fecha: '900_10_Text_SanSerif', intervencion: '900_11_Text_SanSerif', checkPrincipal: '900_12_CheckBox', checkAux1: '900_13_CheckBox', checkAux2: '900_14_CheckBox' },
+  // Hoja 3 (campos 15-21)
+  3: { nombre: '900_15_Text_SanSerif', ayudante: '900_16_Text_SanSerif', fecha: '900_17_Text_SanSerif', intervencion: '900_18_Text_SanSerif', checkPrincipal: '900_19_CheckBox', checkAux1: '900_20_CheckBox', checkAux2: '900_21_CheckBox' },
+  // Hoja 4 (campos 22-28)
+  4: { nombre: '900_22_Text_SanSerif', ayudante: '900_23_Text_SanSerif', fecha: '900_24_Text_SanSerif', intervencion: '900_25_Text_SanSerif', checkPrincipal: '900_26_CheckBox', checkAux1: '900_27_CheckBox', checkAux2: '900_28_CheckBox' }
+};
+
+// Variable para almacenar las semanas cargadas
+let s89LoadedWeeks = [];
+
+function openS89Modal() {
+  // Cargar opciones bimestrales
+  const select = document.getElementById('s89MonthSelect');
+  select.innerHTML = '<option value="">-- Seleccione --</option>';
+  
+  const monthsByYear = {};
+  savedMonths.forEach(month => {
+    const year = month.year;
+    if (!monthsByYear[year]) monthsByYear[year] = [];
+    monthsByYear[year].push(month);
+  });
+  
+  Object.keys(monthsByYear).sort().forEach(year => {
+    const months = monthsByYear[year].sort((a, b) => a.month - b.month);
+    const monthsEs = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 
+                      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    
+    for (let i = 0; i < 12; i += 2) {
+      const month1 = months.find(m => m.month === i);
+      const month2 = months.find(m => m.month === i + 1);
+      
+      if (month1 || month2) {
+        const option = document.createElement('option');
+        const ids = [month1?.id, month2?.id].filter(Boolean).join(',');
+        const label = `${monthsEs[i]}-${monthsEs[i + 1]} ${year}`;
+        option.value = ids;
+        option.textContent = label;
+        select.appendChild(option);
+      }
+    }
+  });
+  
+  document.getElementById('s89Modal').classList.add('active');
+  document.getElementById('s89WeeksList').innerHTML = '<p style="color: #999; font-size: 12px; text-align: center;">Seleccione un bimestre</p>';
+  document.getElementById('s89Preview').innerHTML = '<p style="text-align: center; color: #666; font-size: 13px;">Seleccione semanas para ver las asignaciones</p>';
+  document.getElementById('s89GenerateBtn').disabled = true;
+  s89LoadedWeeks = [];
+}
+
+function closeS89Modal() {
+  document.getElementById('s89Modal').classList.remove('active');
+  s89LoadedWeeks = [];
+}
+
+// Obtener la fecha de la reunión para una semana dada
+function getMeetingDate(weekDate, meetingDay) {
+  const date = new Date(weekDate);
+  const currentDay = date.getDay();
+  const targetDay = parseInt(meetingDay);
+  
+  // Calcular días hasta el día de reunión
+  let daysToAdd = targetDay - currentDay;
+  if (daysToAdd < 0) daysToAdd += 7;
+  
+  const meetingDate = new Date(date);
+  meetingDate.setDate(date.getDate() + daysToAdd);
+  
+  return meetingDate;
+}
+
+// Cargar semanas cuando se selecciona un bimestre
+async function loadS89Weeks() {
+  const monthIds = document.getElementById('s89MonthSelect').value;
+  const weeksListDiv = document.getElementById('s89WeeksList');
+  
+  if (!monthIds) {
+    weeksListDiv.innerHTML = '<p style="color: #999; font-size: 12px; text-align: center;">Seleccione un bimestre</p>';
+    document.getElementById('s89Preview').innerHTML = '<p style="text-align: center; color: #666; font-size: 13px;">Seleccione semanas para ver las asignaciones</p>';
+    document.getElementById('s89GenerateBtn').disabled = true;
+    s89LoadedWeeks = [];
+    return;
+  }
+  
+  const ids = monthIds.split(',');
+  const months = [];
+  
+  for (const id of ids) {
+    try {
+      const res = await fetch(`/api/months/${id}`);
+      if (res.ok) {
+        const month = await res.json();
+        months.push(month);
+      }
+    } catch (e) {
+      console.error('Error cargando mes:', id, e);
+    }
+  }
+  
+  // Ordenar meses cronológicamente
+  months.sort((a, b) => {
+    if (a.year !== b.year) return a.year - b.year;
+    return a.month - b.month;
+  });
+  
+  // Recolectar todas las semanas ordenadas
+  s89LoadedWeeks = [];
+  months.forEach(month => {
+    month.weeks.forEach(week => {
+      s89LoadedWeeks.push({ ...week, monthYear: month.year, monthNum: month.month });
+    });
+  });
+  
+  // Ordenar semanas cronológicamente
+  s89LoadedWeeks.sort((a, b) => new Date(a.weekDate) - new Date(b.weekDate));
+  
+  // Renderizar lista de semanas con checkboxes
+  const meetingDay = document.getElementById('s89MeetingDay').value;
+  let html = '';
+  
+  s89LoadedWeeks.forEach((week, idx) => {
+    const meetingDate = getMeetingDate(week.weekDate, meetingDay);
+    const fechaStr = meetingDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    
+    // Contar asignaciones S-89 en esta semana
+    const s89Count = week.parts.filter(p => 
+      S89_PART_TYPES.includes(p.typeCode) && p.participantIds && p.participantIds[0]
+    ).length;
+    
+    html += `
+      <label style="display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; font-size: 12px;">
+        <input type="checkbox" class="s89-week-check" data-week-idx="${idx}" checked style="width: 16px; height: 16px;" />
+        <span>${fechaStr}</span>
+        <span style="color: #666; font-size: 11px;">(${s89Count} asign.)</span>
+      </label>
+    `;
+  });
+  
+  weeksListDiv.innerHTML = html || '<p style="color: #999; font-size: 12px; text-align: center;">No hay semanas</p>';
+  
+  // Agregar listeners a los checkboxes
+  document.querySelectorAll('.s89-week-check').forEach(cb => {
+    cb.addEventListener('change', updateS89Preview);
+  });
+  
+  // Actualizar preview
+  updateS89Preview();
+}
+
+// Actualizar preview basado en semanas seleccionadas
+function updateS89Preview() {
+  const selectedWeeks = [];
+  document.querySelectorAll('.s89-week-check:checked').forEach(cb => {
+    const idx = parseInt(cb.dataset.weekIdx);
+    selectedWeeks.push(s89LoadedWeeks[idx]);
+  });
+  
+  const previewDiv = document.getElementById('s89Preview');
+  const meetingDay = document.getElementById('s89MeetingDay').value;
+  
+  if (selectedWeeks.length === 0) {
+    previewDiv.innerHTML = '<p style="text-align: center; color: #666; font-size: 13px;">Seleccione al menos una semana</p>';
+    document.getElementById('s89GenerateBtn').disabled = true;
+    return;
+  }
+  
+  // Recolectar asignaciones de las semanas seleccionadas
+  const assignments = [];
+  
+  selectedWeeks.forEach(week => {
+    week.parts.forEach(part => {
+      const isS89Part = S89_PART_TYPES.includes(part.typeCode);
+      
+      if (isS89Part && part.participantIds && part.participantIds[0]) {
+        const titular = participants.find(p => p.id === part.participantIds[0]);
+        const ayudante = part.participantIds[1] ? participants.find(p => p.id === part.participantIds[1]) : null;
+        
+        // Extraer el número de intervención del titulo_original (ej: "3. Lectura de la Biblia" -> 3)
+        let interventionNum = '';
+        if (part.metadata && part.metadata.titulo_original) {
+          const match = part.metadata.titulo_original.match(/^(\d+)\./);
+          if (match) {
+            interventionNum = match[1];
+          }
+        }
+        
+        assignments.push({
+          weekDate: week.weekDate,
+          typeCode: part.typeCode,
+          typeName: getTypeName(part.typeCode),
+          titular: titular ? `${titular.firstName} ${titular.lastName}` : '',
+          ayudante: ayudante ? `${ayudante.firstName} ${ayudante.lastName}` : '',
+          interventionNum: interventionNum
+        });
+      }
+    });
+  });
+  
+  if (assignments.length === 0) {
+    previewDiv.innerHTML = '<p style="text-align: center; color: #999; font-size: 13px;">No hay asignaciones S-89 en las semanas seleccionadas.</p>';
+    document.getElementById('s89GenerateBtn').disabled = true;
+    return;
+  }
+  
+  let html = `<p style="margin-bottom: 8px; font-weight: 500; font-size: 12px;">${assignments.length} asignaciones (${Math.ceil(assignments.length / 4)} PDF${Math.ceil(assignments.length / 4) > 1 ? 's' : ''}):</p>`;
+  html += '<table style="width: 100%; font-size: 11px; border-collapse: collapse;">';
+  html += '<thead><tr style="background: #eee;"><th style="padding: 4px; text-align: left;">Fecha</th><th style="padding: 4px; text-align: left;">#</th><th style="padding: 4px; text-align: left;">Tipo</th><th style="padding: 4px; text-align: left;">Titular</th><th style="padding: 4px; text-align: left;">Ayudante</th></tr></thead>';
+  html += '<tbody>';
+  
+  assignments.forEach(a => {
+    const meetingDate = getMeetingDate(a.weekDate, meetingDay);
+    const fechaStr = meetingDate.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    html += `<tr style="border-bottom: 1px solid #ddd;">`;
+    html += `<td style="padding: 4px;">${fechaStr}</td>`;
+    html += `<td style="padding: 4px;">${a.interventionNum}</td>`;
+    html += `<td style="padding: 4px;">${a.typeName}</td>`;
+    html += `<td style="padding: 4px;">${a.titular}</td>`;
+    html += `<td style="padding: 4px;">${a.ayudante || '-'}</td>`;
+    html += `</tr>`;
+  });
+  
+  html += '</tbody></table>';
+  previewDiv.innerHTML = html;
+  document.getElementById('s89GenerateBtn').disabled = false;
+}
+
+// Seleccionar todas las semanas
+function selectAllS89Weeks() {
+  document.querySelectorAll('.s89-week-check').forEach(cb => cb.checked = true);
+  updateS89Preview();
+}
+
+// Deseleccionar todas las semanas
+function selectNoneS89Weeks() {
+  document.querySelectorAll('.s89-week-check').forEach(cb => cb.checked = false);
+  updateS89Preview();
+}
+
+// Generar PDFs S-89
+async function generateS89PDFs() {
+  const meetingDay = document.getElementById('s89MeetingDay').value;
+  
+  // Obtener semanas seleccionadas
+  const selectedWeeks = [];
+  document.querySelectorAll('.s89-week-check:checked').forEach(cb => {
+    const idx = parseInt(cb.dataset.weekIdx);
+    selectedWeeks.push(s89LoadedWeeks[idx]);
+  });
+  
+  if (selectedWeeks.length === 0) {
+    alert('Por favor seleccione al menos una semana');
+    return;
+  }
+  
+  // Recolectar asignaciones
+  const assignments = [];
+  
+  selectedWeeks.forEach(week => {
+    week.parts.forEach(part => {
+      const isS89Part = S89_PART_TYPES.includes(part.typeCode);
+      
+      if (isS89Part && part.participantIds && part.participantIds[0]) {
+        const titular = participants.find(p => p.id === part.participantIds[0]);
+        const ayudante = part.participantIds[1] ? participants.find(p => p.id === part.participantIds[1]) : null;
+        
+        // Extraer el número de intervención del titulo_original (ej: "3. Lectura de la Biblia" -> 3)
+        let interventionNum = '';
+        if (part.metadata && part.metadata.titulo_original) {
+          const match = part.metadata.titulo_original.match(/^(\d+)\./);
+          if (match) {
+            interventionNum = match[1];
+          }
+        }
+        
+        assignments.push({
+          weekDate: week.weekDate,
+          typeCode: part.typeCode,
+          typeName: getTypeName(part.typeCode),
+          titular: titular ? `${titular.firstName} ${titular.lastName}` : '',
+          ayudante: ayudante ? `${ayudante.firstName} ${ayudante.lastName}` : '',
+          interventionNum: interventionNum
+        });
+      }
+    });
+  });
+  
+  if (assignments.length === 0) {
+    alert('No hay asignaciones para generar');
+    return;
+  }
+  
+  // Cargar el PDF template
+  const pdfUrl = '/PDF/S-89_s-Mlt_S.pdf';
+  
+  try {
+    const existingPdfBytes = await fetch(pdfUrl).then(res => {
+      if (!res.ok) throw new Error('No se pudo cargar el template PDF S-89');
+      return res.arrayBuffer();
+    });
+    
+    // Agrupar asignaciones por semana
+    const assignmentsByWeek = {};
+    assignments.forEach(a => {
+      if (!assignmentsByWeek[a.weekDate]) {
+        assignmentsByWeek[a.weekDate] = [];
+      }
+      assignmentsByWeek[a.weekDate].push(a);
+    });
+    
+    // Ordenar semanas cronológicamente
+    const sortedWeeks = Object.keys(assignmentsByWeek).sort();
+    
+    // Generar PDFs por semana
+    for (const weekDate of sortedWeeks) {
+      const weekAssignments = assignmentsByWeek[weekDate];
+      
+      // Dividir en grupos de 4 si hay más de 4 asignaciones en la semana
+      const chunks = [];
+      for (let i = 0; i < weekAssignments.length; i += 4) {
+        chunks.push(weekAssignments.slice(i, i + 4));
+      }
+      
+      // Calcular fecha de reunión para el nombre del archivo
+      const meetingDate = getMeetingDate(weekDate, meetingDay);
+      const fechaArchivo = meetingDate.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }).replace(/\//g, '-');
+      
+      // Generar un PDF por cada grupo de 4
+      for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+        const chunk = chunks[chunkIndex];
+        
+        // Cargar PDF con pdf-lib
+        const pdfDoc = await PDFLib.PDFDocument.load(existingPdfBytes);
+        const form = pdfDoc.getForm();
+        
+        // Rellenar cada asignación en su hoja correspondiente
+        chunk.forEach((assignment, idx) => {
+          const slotNum = idx + 1; // 1-4
+          const fields = S89_FIELD_NAMES[slotNum];
+          
+          if (!fields) return;
+          
+          // Calcular fecha de reunión
+          const meetingDateAssign = getMeetingDate(assignment.weekDate, meetingDay);
+          const fechaStr = meetingDateAssign.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          
+          try {
+            // Nombre del titular
+            const nombreField = form.getTextField(fields.nombre);
+            if (nombreField) nombreField.setText(assignment.titular);
+            
+            // Nombre del ayudante
+            const ayudanteField = form.getTextField(fields.ayudante);
+            if (ayudanteField) ayudanteField.setText(assignment.ayudante || '');
+            
+            // Fecha
+            const fechaField = form.getTextField(fields.fecha);
+            if (fechaField) fechaField.setText(fechaStr);
+            
+            // Número de intervención
+            const intervencionField = form.getTextField(fields.intervencion);
+            if (intervencionField) intervencionField.setText(assignment.interventionNum.toString());
+            
+            // Marcar checkbox de Salón Principal
+            const checkPrincipal = form.getCheckBox(fields.checkPrincipal);
+            if (checkPrincipal) checkPrincipal.check();
+            
+          } catch (fieldError) {
+            console.warn('Error llenando campo:', fieldError);
+          }
+        });
+        
+        // NO aplanar el formulario para que los campos sigan siendo editables
+        // form.flatten();
+        
+        // Guardar y descargar
+        const pdfBytes = await pdfDoc.save();
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        
+        const link = document.createElement('a');
+        link.href = url;
+        
+        // Nombre del archivo: S-89_DD-MM si solo hay 1 PDF, S-89_DD-MM_1, S-89_DD-MM_2, etc. si hay varios
+        let fileName;
+        if (chunks.length > 1) {
+          fileName = `S-89_${fechaArchivo}_${chunkIndex + 1}.pdf`;
+        } else {
+          fileName = `S-89_${fechaArchivo}.pdf`;
+        }
+        link.download = fileName;
+        link.click();
+        
+        URL.revokeObjectURL(url);
+        
+        // Pequeña pausa entre descargas
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    }
+    
+    // Contar total de PDFs generados
+    let totalPdfs = 0;
+    for (const weekDate of sortedWeeks) {
+      totalPdfs += Math.ceil(assignmentsByWeek[weekDate].length / 4);
+    }
+    
+    alert(`Se generaron ${totalPdfs} archivo(s) PDF con ${assignments.length} asignaciones.`);
+    closeS89Modal();
+    
+  } catch (error) {
+    console.error('Error generando S-89:', error);
+    alert('Error generando el PDF: ' + error.message);
+  }
+}
+
+// Event listeners para S-89
+document.getElementById('generateS89Btn').addEventListener('click', openS89Modal);
+document.getElementById('s89ModalClose').addEventListener('click', closeS89Modal);
+document.getElementById('s89ModalCancelBtn').addEventListener('click', closeS89Modal);
+document.getElementById('s89MonthSelect').addEventListener('change', loadS89Weeks);
+document.getElementById('s89MeetingDay').addEventListener('change', () => {
+  loadS89Weeks();
+});
+document.getElementById('s89GenerateBtn').addEventListener('click', generateS89PDFs);
+document.getElementById('s89SelectAll').addEventListener('click', selectAllS89Weeks);
+document.getElementById('s89SelectNone').addEventListener('click', selectNoneS89Weeks);
+
+// Cargar participantes y meses al inicio
+loadParticipants();
+loadSavedMonths();
+</script>
+</body>
+</html>
